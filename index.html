@@ -286,7 +286,7 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
     <div class="card">
       <h2>Activity</h2>
       <div id="act-list" class="muted" style="margin-top:6px">Transactions you make in Reqo appear here.</div>
-      <div class="hist-tabs" style="margin-top:10px" id="act-filters"><button class="chip on" data-f="all">All</button><button class="chip" data-f="sent">Sent</button><button class="chip" data-f="trades">Trades</button><button class="chip" data-f="launch">Launches</button></div>
+      <div class="hist-tabs" style="margin-top:10px" id="act-filters"><button class="chip on" data-f="all">All</button><button class="chip" data-f="sent">Sent</button><button class="chip" data-f="trades">Trades</button><button class="chip" data-f="launch">Launches</button><button class="chip" data-f="liquidity">Liquidity</button></div>
                             </div>
   </section>
 
@@ -776,9 +776,75 @@ async function applyDraft(d) {
   chat.scrollTop = chat.scrollHeight;
 }
 
+
+async function prepareAITopUp(text) {
+  if (!/\b(?:prepare|calculate)\s+(?:a\s+)?top[ -]?up\b/i.test(text))
+    return false;
+
+  addMsg("user", text);
+  $("ai-input").value = "";
+
+  try {
+    const match = text.match(/0x[a-fA-F0-9]{40}/);
+    if (!match) throw new Error("Include the token contract address.");
+    if (!me) throw new Error("Connect the creator wallet first.");
+
+    const v5 = await resolveV5Factory();
+    const t = await resolveV5Token(match[0], v5);
+    if (!t.creator || t.creator.toLowerCase() !== me.toLowerCase())
+      throw new Error("Connected wallet is not this token's creator.");
+
+    const pool = new ethers.Contract(t.pool, REQO_TU_POOL, reader);
+    const token = new ethers.Contract(t.addr, REQO_TU_ERC, reader);
+    const wrapped = new ethers.Contract(WQOR, REQO_TU_ERC, reader);
+
+    const [tr, wr, tb, wb, wd] = await Promise.all([
+      pool.tokenReserve(), pool.wqorReserve(),
+      token.balanceOf(me), wrapped.balanceOf(me), wrapped.decimals()
+    ]);
+
+    if (tr <= 0n || wr <= 0n) throw new Error("Pool is not seeded.");
+
+    let a = tr, b = wr;
+    while (b !== 0n) { const r = a % b; a = b; b = r; }
+
+    const unitT = tr / a, unitW = wr / a;
+    const lots = tb / unitT < wb / unitW ? tb / unitT : wb / unitW;
+    if (lots === 0n)
+      throw new Error("Wallet cannot fund the smallest exact-ratio pair.");
+
+    const ta = lots * unitT, wa = lots * unitW;
+
+    await refreshCreatorDashboard();
+    const row = $("creator-list").querySelector(
+      '[data-creator-token="' + t.addr.toLowerCase() + '"]'
+    );
+    if (!row) throw new Error("Verified creator panel not found.");
+
+    await row.querySelector('[data-manage-token]').onclick();
+    const input = row.querySelector('[data-topup-amount]');
+    if (!input) throw new Error("Top-up input not available.");
+
+    input.value = ethers.formatUnits(wa, Number(wd));
+    show("settings");
+
+    addMsg("ai",
+      "Prepared exact-ratio top-up for $" + t.sym +
+      ". WQOR: " + input.value +
+      ". Maximum token amount: " + ta.toString() +
+      " base units. Review the creator panel before submitting. " +
+      "No transaction was sent."
+    );
+  } catch (e) {
+    addMsg("ai", "Top-up preparation failed: " + errText(e));
+  }
+  return true;
+}
+
 async function sendAI() {
   const text = $("ai-input").value.trim();
   if (!text) return;
+  if (await prepareAITopUp(text)) return;
   if (await chainVerify(text)) { $("ai-input").value = ""; return; }
   $("ai-input").value = "";
   addMsg("user", text);
@@ -1744,6 +1810,9 @@ function logActivity(entry) {
   const k = actKey(); if (!k) return;
   let list = [];
   try { list = JSON.parse(localStorage.getItem(k)) || []; } catch (e) {}
+  if (entry.hash && list.some((x) =>
+    x.hash && x.hash.toLowerCase() === entry.hash.toLowerCase()
+  )) return;
   list.unshift({ ...entry, at: Date.now() });
   try { localStorage.setItem(k, JSON.stringify(list.slice(0, 200))); } catch (e) {}
   renderActivity();
@@ -1753,7 +1822,7 @@ function renderActivity() {
   const k = actKey();
   let list = [];
   if (k) { try { list = JSON.parse(localStorage.getItem(k)) || []; } catch (e) {} }
-  const shown = list.filter((x) => actFilter === "all" || (actFilter === "sent" && x.kind === "sent") || (actFilter === "trades" && x.kind === "trade") || (actFilter === "launch" && x.kind === "launch"));
+  const shown = list.filter((x) => actFilter === "all" || (actFilter === "sent" && x.kind === "sent") || (actFilter === "trades" && x.kind === "trade") || (actFilter === "launch" && x.kind === "launch") || (actFilter === "liquidity" && x.kind === "liquidity"));
   if (!me) { box.textContent = "Connect your wallet to see your activity."; return; }
   if (!shown.length) { box.textContent = list.length ? "Nothing in this filter yet." : "Transactions you make in Reqo appear here."; return; }
   box.textContent = "";
@@ -2307,6 +2376,7 @@ function addCreatorTopUp(row, t) {
   const panel = document.createElement("div");
   const input = document.createElement("input");
   input.placeholder = "WQOR amount";
+  input.dataset.topupAmount = "1";
   input.inputMode = "decimal";
   const button = document.createElement("button");
   button.type = "button";
@@ -2395,7 +2465,24 @@ function addCreatorTopUp(row, t) {
       await pool.topUp.staticCall(ta, wa);
       const tx = await pool.topUp(ta, wa);
       status.textContent = "Pending: " + tx.hash;
-      await tx.wait();
+      const receipt = await tx.wait();
+
+      if (!receipt || receipt.status !== 1) {
+        throw new Error("Top-up was not confirmed");
+      }
+
+      logActivity({
+        kind: "liquidity",
+        title: "Liquidity added · $" + t.sym,
+        detail:
+          ethers.formatUnits(ta, Number(td)) + " " + t.sym +
+          " + " +
+          ethers.formatUnits(wa, Number(wd)) + " WQOR",
+        hash: tx.hash,
+        pool: t.pool,
+        token: t.addr
+      });
+
       status.textContent = "Confirmed: " + tx.hash;
       await refreshCreatorDashboard();
     } catch (e) {
@@ -2404,7 +2491,78 @@ function addCreatorTopUp(row, t) {
       button.disabled = false;
     }
   };
-  panel.append(input, button, status);
+  const recover = document.createElement("button");
+  recover.type = "button";
+  recover.textContent = "Recover top-up activity";
+
+  recover.onclick = async () => {
+    recover.disabled = true;
+    try {
+      if (!me || me.toLowerCase() !== t.creator.toLowerCase())
+        throw new Error("Connect the token creator wallet");
+
+      const provider = new ethers.BrowserProvider(window.ethereum);
+      const net = await provider.getNetwork();
+      if (Number(net.chainId) !== CHAIN_ID)
+        throw new Error("Switch to Diana");
+
+      const v5 = await resolveV5Factory();
+      const verified = await resolveV5Token(t.addr, v5);
+      if (
+        verified.pool.toLowerCase() !== t.pool.toLowerCase() ||
+        verified.creator.toLowerCase() !== me.toLowerCase()
+      ) throw new Error("Pool verification failed");
+
+      const pool = new ethers.Contract(t.pool, [
+        "event LiquidityToppedUp(address indexed creator,uint256 tokenAmount,uint256 wqorAmount)"
+      ], provider);
+
+      const token = new ethers.Contract(t.addr, REQO_TU_ERC, provider);
+      const wqor = new ethers.Contract(WQOR, REQO_TU_ERC, provider);
+      const [td, wd, latest] = await Promise.all([
+        token.decimals(), wqor.decimals(), provider.getBlockNumber()
+      ]);
+
+      const first = Math.max(0, latest - 9999);
+      const filter = pool.filters.LiquidityToppedUp(me);
+      let found = 0;
+
+      for (let start = first; start <= latest; start += 1000) {
+        const end = Math.min(start + 999, latest);
+        status.textContent = "Reading blocks " + start + "–" + end + "…";
+        const events = await pool.queryFilter(filter, start, end);
+
+        for (const event of events) {
+          const receipt = await provider.getTransactionReceipt(event.transactionHash);
+          if (!receipt || receipt.status !== 1) continue;
+
+          logActivity({
+            kind: "liquidity",
+            title: "Liquidity added · $" + t.sym,
+            detail:
+              ethers.formatUnits(event.args.tokenAmount, Number(td)) +
+              " " + t.sym + " + " +
+              ethers.formatUnits(event.args.wqorAmount, Number(wd)) +
+              " WQOR",
+            hash: event.transactionHash,
+            pool: t.pool,
+            token: t.addr
+          });
+          found++;
+        }
+      }
+
+      status.textContent =
+        "Recovery complete: " + found +
+        " confirmed event(s), blocks " + first + "–" + latest;
+    } catch (e) {
+      status.textContent = "Recovery failed: " + errText(e);
+    } finally {
+      recover.disabled = false;
+    }
+  };
+
+  panel.append(input, button, recover, status);
   row.appendChild(panel);
 }
 
@@ -2451,6 +2609,7 @@ async function refreshCreatorDashboard() {
 
     for (const t of rows) {
       const row = document.createElement("div");
+      row.dataset.creatorToken = t.addr.toLowerCase();
 
       row.style.cssText = "padding:10px 0;border-top:1px solid var(--line,#444)";
 
@@ -2468,6 +2627,7 @@ async function refreshCreatorDashboard() {
 
       const select = document.createElement("button");
       select.type = "button";
+      select.dataset.manageToken = "1";
       select.textContent = "Manage Token";
 
       const info = document.createElement("div");
