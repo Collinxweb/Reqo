@@ -440,6 +440,153 @@ const COPY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const FACTORY_V3 = "0x65353cD68F5f0E3e6FD3c578f1215E36dA25Ed8f";
 const FACTORY_V4 = "0xcD9eAC95a40FC237a634BB792bE44e899B9d0F57";
 const FACTORY_LIST = [FACTORY_V3, FACTORY_V4];
+
+// V5 is intentionally disabled until a verified deployment is configured.
+const FACTORY_V5 = "0x3e5a6f7461765528bd51a0901666db0179eff869";
+const V5_TRADING_ENABLED = false;
+
+const FAC_V5 = [
+  "function registry() view returns (address)",
+  "function wqor() view returns (address)",
+  "function tokenCount() view returns (uint256)",
+  "function tokens(uint256) view returns (address)",
+  "function poolOf(address) view returns (address)",
+  "function creatorOf(address) view returns (address)",
+  "function messageFor(address,uint256,uint256,string,string,uint256,string) view returns (bytes)",
+  "function createToken(string,string,uint256,string,uint256,uint256,bytes,bytes) returns (address)",
+  "event TokenCreated(address indexed token,address indexed pool,address indexed creator,string name,string symbol,uint256 supply)"
+];
+
+const REGISTRY_V5_ABI = [
+  "function factory() view returns (address)",
+  "function tickerKey(string) view returns (bytes32)",
+  "function tokenByTicker(bytes32) view returns (address)",
+  "function poolOf(address) view returns (address)",
+  "function creatorOf(address) view returns (address)"
+];
+
+const POOL_V5_ABI = [
+  "function token() view returns (address)",
+  "function wqor() view returns (address)",
+  "function creator() view returns (address)"
+];
+
+async function resolveV5Factory() {
+  if (!FACTORY_V5 || !ethers.isAddress(FACTORY_V5)) {
+    throw new Error("V5 factory is not configured");
+  }
+
+  const net = await reader.getNetwork();
+  if (Number(net.chainId) !== CHAIN_ID) {
+    throw new Error("Wrong chain: Diana required");
+  }
+
+  if ((await reader.getCode(FACTORY_V5)) === "0x") {
+    throw new Error("No V5 factory contract at configured address");
+  }
+
+  const fac = new ethers.Contract(FACTORY_V5, FAC_V5, reader);
+  const [registryAddr, quote] = await Promise.all([
+    fac.registry(),
+    fac.wqor()
+  ]);
+
+  if (quote.toLowerCase() !== WQOR.toLowerCase()) {
+    throw new Error("V5 factory WQOR mismatch");
+  }
+
+  if (
+    registryAddr === ethers.ZeroAddress ||
+    (await reader.getCode(registryAddr)) === "0x"
+  ) {
+    throw new Error("V5 registry unavailable");
+  }
+
+  const registry = new ethers.Contract(
+    registryAddr, REGISTRY_V5_ABI, reader
+  );
+
+  const owner = await registry.factory();
+  if (owner.toLowerCase() !== FACTORY_V5.toLowerCase()) {
+    throw new Error("Registry factory mismatch");
+  }
+
+  return { fac, registry };
+}
+
+async function resolveV5Token(addr, context) {
+  const { fac, registry } = context;
+
+  if (
+    !ethers.isAddress(addr) ||
+    (await reader.getCode(addr)) === "0x"
+  ) {
+    throw new Error("Invalid token contract");
+  }
+
+  const token = new ethers.Contract(addr, TOK_META, reader);
+
+  const [sym, name, desc, pool, creator] = await Promise.all([
+    token.symbol(),
+    token.name(),
+    token.description().catch(() => ""),
+    fac.poolOf(addr),
+    fac.creatorOf(addr)
+  ]);
+
+  if (
+    pool === ethers.ZeroAddress ||
+    creator === ethers.ZeroAddress ||
+    (await reader.getCode(pool)) === "0x"
+  ) {
+    throw new Error("Token is not registered in V5");
+  }
+
+  const key = await registry.tickerKey(sym);
+
+  const [registeredToken, registeredPool, registeredCreator] =
+    await Promise.all([
+      registry.tokenByTicker(key),
+      registry.poolOf(addr),
+      registry.creatorOf(addr)
+    ]);
+
+  const pc = new ethers.Contract(pool, POOL_V5_ABI, reader);
+
+  const [poolToken, poolWqor, poolCreator] = await Promise.all([
+    pc.token(),
+    pc.wqor(),
+    pc.creator()
+  ]);
+
+  const tokenCreator = await token.creator();
+
+  const eq = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+  if (
+    !eq(registeredToken, addr) ||
+    !eq(registeredPool, pool) ||
+    !eq(registeredCreator, creator) ||
+    !eq(poolToken, addr) ||
+    !eq(poolWqor, WQOR) ||
+    !eq(poolCreator, creator) ||
+    !eq(tokenCreator, creator)
+  ) {
+    throw new Error("V5 canonical token/pool mismatch");
+  }
+
+  return {
+    addr,
+    pool,
+    sym,
+    name,
+    creator,
+    img: imgFrom(desc),
+    factory: FACTORY_V5,
+    legacy: false
+  };
+}
+
 const PQC_KEY_STATUS = "0x0000000000000000000000000000000000000a02";
 const FAC_V4 = [
   "function createToken(string,string,uint256,string,uint256,uint256,bytes,bytes) returns (address)",
@@ -513,18 +660,19 @@ function setSide(s) {
   $("t-buy").classList.toggle("on", s === "buy");
   $("t-sell").classList.toggle("on", s === "sell");
   $("t-from-lbl").textContent = s === "buy" ? "You pay (WQOR)" : "You pay ($CROAK)";
-  $("t-bal").textContent = s === "buy" ? "2.10 WQOR" : "151.16 CROAK";
+  $("t-bal").textContent = "-";
 }
 $("t-buy").onclick = () => setSide("buy");
 $("t-sell").onclick = () => setSide("sell");
 $("t-amount").oninput = () => {
   const v = parseFloat($("t-amount").value);
   const ok = v > 0;
-  $("t-go").disabled = !ok;
-  $("t-go").textContent = ok ? (side === "buy" ? "Buy" : "Sell") : "Enter an amount";
-  $("t-out").textContent = ok ? (side === "buy" ? (v * 50.2).toFixed(2) + " CROAK" : (v * 0.0193).toFixed(4) + " WQOR") : "0.0";
+  // V5 trading remains locked until explicitly enabled.
+  $("t-go").disabled = true;
+  $("t-go").textContent = "V5 trading unavailable";
+  $("t-out").textContent = "0.0";
 };
-$("t-max").onclick = () => { $("t-amount").value = side === "buy" ? "2.10" : "151.16"; $("t-amount").dispatchEvent(new Event("input")); };
+$("t-max").onclick = () => toast("Wallet balance unavailable");
 $("t-go").onclick = () => toast("This page did not finish loading. Reload it, then try again.");
 
 // Wallet
@@ -781,11 +929,28 @@ if (eth()) {
   } catch (e) {}
   try {
     const onFn = eth().on;
-    if (typeof onFn === "function") onFn.call(eth(), "accountsChanged", (acc) => {
+    if (typeof onFn === "function") onFn.call(eth(), "accountsChanged", async (acc) => {
       me = acc[0] || null;
+      const changedAccount = me;
       qorNative = null;
       $("connectBtn").textContent = me ? short(me) : "Connect wallet";
       loadWallet();
+
+      // Refresh QoreX native address after an account switch.
+      const provider = eth();
+      if (changedAccount && provider && provider.isQoreX &&
+          window.qorex && window.qorex.native) {
+        try {
+          const k = await window.qorex.native.getKey("qorechain-diana");
+          if (me && me.toLowerCase() === changedAccount.toLowerCase()) {
+            qorNative = k && k.bech32Address ? k.bech32Address : null;
+          }
+        } catch (e) {
+          if (me && me.toLowerCase() === changedAccount.toLowerCase()) {
+            qorNative = null;
+          }
+        }
+      }
     });
   } catch (e) { /* some wallet providers wrap this property; balances still load on Connect */ }
 }
@@ -962,20 +1127,52 @@ function addStep(text, bad) { const d = document.createElement("div"); d.classNa
 
 $("dlg-sign").onclick = async () => {
   if (!launchDraft) return;
+  if (!FACTORY_V5 || !ethers.isAddress(FACTORY_V5)) {
+    toast("V5 launch unavailable: verified factory not configured");
+    return;
+  }
   const btn = $("dlg-sign"); btn.disabled = true;
   $("dlg-steps").textContent = ""; $("dlg-result").textContent = "";
   const pg = { name: launchDraft.name, symbol: launchDraft.symbol };
   setProgress({ ...pg, text: "Starting..." });
   try {
+    const supplyN = BigInt(launchDraft.supply);
+    // V5 local validation: reject invalid input before wallet interaction.
+    const nameBytes = new TextEncoder().encode(launchDraft.name);
+    const symbolBytes = new TextEncoder().encode(launchDraft.symbol);
+    const descriptionBytes = new TextEncoder().encode(launchDraft.description);
+
+    if (nameBytes.length < 1 || nameBytes.length > 32 ||
+        !/^[\x20-\x7e]+$/.test(launchDraft.name))
+      throw new Error("V5: name must be 1-32 printable ASCII characters");
+
+    if (symbolBytes.length < 1 || symbolBytes.length > 10 ||
+        !/^[A-Z0-9]+$/.test(launchDraft.symbol))
+      throw new Error("V5: symbol must be 1-10 uppercase letters or digits");
+
+    if (descriptionBytes.length > 280)
+      throw new Error("V5: description exceeds 280 bytes");
+
+    if (supplyN <= 0n || supplyN > 1000000000000n)
+      throw new Error("V5: supply must be between 1 and 1 trillion");
+
     const signer = await getSigner();
     const addr = await signer.getAddress();
     const wq = new ethers.Contract(WQOR, WQ_FULL, signer);
-    const fac = new ethers.Contract(FACTORY_V4, FAC_V4, signer);
-    // v4 launch: QoreX signs the request with the account's ML-DSA-87 key.
+    await resolveV5Factory();
+    const fac = new ethers.Contract(FACTORY_V5, FAC_V5, signer);
+    const preflightRegistry = new ethers.Contract(
+      await fac.registry(), REGISTRY_V5_ABI, reader
+    );
+    const ticker = await preflightRegistry.tickerKey(launchDraft.symbol);
+    const existing = await preflightRegistry.tokenByTicker(ticker);
+    if (existing !== ethers.ZeroAddress)
+      throw new Error("V5: ticker already registered");
+
+    // V5 launch: QoreX signs the request with the account's ML-DSA-87 key.
     if (!isQoreXWallet() || !window.qorex || !window.qorex.native || !qorNative) throw new Error("Launching needs QoreX, which signs with your quantum-safe key. Connect QoreX.");
     const nonce = BigInt(Date.now());
     const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
-    const supplyN = BigInt(launchDraft.supply);
     const fullMsg = await fac.messageFor(addr, nonce, deadline, launchDraft.name, launchDraft.symbol, supplyN, launchDraft.description);
     const data = ethers.dataSlice(fullMsg, 33); // QoreX adds the "qorechain-msg-v1|qorechain-diana|" prefix itself
     const [registered, algId, registeredKey, proven] = await new ethers.Contract(PQC_KEY_STATUS, KEY_ABI, reader).pqcKeyStatus(addr);
@@ -984,21 +1181,8 @@ $("dlg-sign").onclick = async () => {
     if (!qs || !qs.pq || !qs.pq.signature) throw new Error("QoreX returned no post-quantum signature.");
     const pqSig = ethers.hexlify(Uint8Array.from(atob(qs.pq.signature), (c) => c.charCodeAt(0)));
 
-    const bal = await wq.balanceOf(addr);
-    if (bal < SEED) {
-      setProgress({ ...pg, text: "Step 1 of 3: wrap QOR into WQOR. Confirm in your wallet." }); const s1 = addStep("1. Wrap QOR into WQOR: confirm in your wallet");
-      const tx = await wq.deposit({ value: SEED - bal });
-      s1.textContent = "1. Wrap submitted. "; s1.append(hlink(tx.hash));
-      await tx.wait(); s1.textContent = "1. Wrap confirmed. "; s1.append(hlink(tx.hash));
-    }
-    const al = await wq.allowance(addr, FACTORY_V4);
-    if (al < SEED) {
-      setProgress({ ...pg, text: "Step 2 of 3: approve the factory. Confirm in your wallet." }); const s2 = addStep("2. Approve the factory: confirm in your wallet");
-      const tx = await wq.approve(FACTORY_V4, SEED);
-      s2.textContent = "2. Approve submitted. "; s2.append(hlink(tx.hash));
-      await tx.wait(); s2.textContent = "2. Approve confirmed. "; s2.append(hlink(tx.hash));
-    }
-    setProgress({ ...pg, text: "Step 3 of 3: create the token. Confirm in your wallet." }); const s3 = addStep("3. Create the token: confirm in your wallet");
+
+
     // Check each piece on its own, so the failing step is named.
     const rpcErr = (e) => JSON.stringify({ code: e.code, msg: e.shortMessage || e.message, data: e.data, rpc: e.info && e.info.error ? e.info.error : null }).slice(0, 260);
     const pqcIface = new ethers.Interface(["function pqcVerify(bytes,bytes,bytes) view returns (bool)"]);
@@ -1011,6 +1195,36 @@ $("dlg-sign").onclick = async () => {
       verifyRaw = await reader.call({ to: "0x0000000000000000000000000000000000000a01", data: pqcIface.encodeFunctionData("pqcVerify", [registeredKey, pqSig, fullMsg]) });
     } catch (e) { throw new Error("step B, signature check call: " + rpcErr(e)); }
     if (!pqcIface.decodeFunctionResult("pqcVerify", verifyRaw)[0]) throw new Error("step B: the chain rejects this signature for this request");
+    const preBal = await wq.balanceOf(addr);
+    const preAllowance = await wq.allowance(addr, FACTORY_V5);
+
+    if (preBal >= SEED && preAllowance >= SEED) {
+      try {
+        await fac.createToken.staticCall(
+          launchDraft.name, launchDraft.symbol, supplyN,
+          launchDraft.description, nonce, deadline,
+          registeredKey, pqSig, { gasLimit: 8000000n }
+        );
+      } catch (e) {
+        throw new Error("V5 preflight simulation: " + rpcErr(e));
+      }
+    }
+
+    const bal = await wq.balanceOf(addr);
+    if (bal < SEED) {
+      setProgress({ ...pg, text: "Step 1 of 3: wrap QOR into WQOR. Confirm in your wallet." }); const s1 = addStep("1. Wrap QOR into WQOR: confirm in your wallet");
+      const tx = await wq.deposit({ value: SEED - bal });
+      s1.textContent = "1. Wrap submitted. "; s1.append(hlink(tx.hash));
+      await tx.wait(); s1.textContent = "1. Wrap confirmed. "; s1.append(hlink(tx.hash));
+    }
+    const al = await wq.allowance(addr, FACTORY_V5);
+    if (al < SEED) {
+      setProgress({ ...pg, text: "Step 2 of 3: approve the factory. Confirm in your wallet." }); const s2 = addStep("2. Approve the factory: confirm in your wallet");
+      const tx = await wq.approve(FACTORY_V5, SEED);
+      s2.textContent = "2. Approve submitted. "; s2.append(hlink(tx.hash));
+      await tx.wait(); s2.textContent = "2. Approve confirmed. "; s2.append(hlink(tx.hash));
+    }
+    setProgress({ ...pg, text: "Step 3 of 3: create the token. Confirm in your wallet." }); const s3 = addStep("3. Create the token: confirm in your wallet");
     try {
       await fac.createToken.staticCall(launchDraft.name, launchDraft.symbol, supplyN, launchDraft.description, nonce, deadline, registeredKey, pqSig, { gasLimit: 8000000n });
     } catch (e) {
@@ -1021,7 +1235,30 @@ $("dlg-sign").onclick = async () => {
     s3.textContent = "3. Create submitted. "; s3.append(hlink(tx.hash));
     const rc = await tx.wait();
     let token = null, pool = null;
-    for (const log of rc.logs) { try { const ev = fac.interface.parseLog(log); if (ev && ev.name === "TokenCreated") { token = ev.args.token; pool = ev.args.pool; } } catch (e) {} }
+    for (const log of rc.logs) {
+      if (log.address.toLowerCase() !== FACTORY_V5.toLowerCase()) continue;
+      let ev;
+      try { ev = fac.interface.parseLog(log); }
+      catch (e) { continue; }
+      if (!ev || ev.name !== "TokenCreated") continue;
+      if (ev.args.creator.toLowerCase() !== addr.toLowerCase()) {
+        throw new Error("TokenCreated creator mismatch");
+      }
+      if (token || pool) {
+        throw new Error("Multiple TokenCreated events");
+      }
+      token = ev.args.token;
+      pool = ev.args.pool;
+    }
+    if (!token || !pool ||
+        token === ethers.ZeroAddress ||
+        pool === ethers.ZeroAddress) {
+      throw new Error("Missing or invalid TokenCreated event");
+    }
+    if ((await reader.getCode(token)) === "0x" ||
+        (await reader.getCode(pool)) === "0x") {
+      throw new Error("Created token or pool has no contract code");
+    }
     s3.textContent = "3. Create confirmed. "; s3.append(hlink(tx.hash));
     $("dlg-result").textContent = token ? "Token created: " + token + " (pool " + pool + ")" : "Confirmed. Token address not found in the logs; check the hash above.";
     $("dlg-launch").close();
@@ -1098,8 +1335,20 @@ function updateDescLimit() {
 }
 $("l-desc").oninput = updateDescLimit;
 
-const TOK_META = ["function name() view returns (string)", "function symbol() view returns (string)", "function description() view returns (string)", "function creator() view returns (address)", "function totalSupply() view returns (uint256)"];
+const TOK_META = ["function name() view returns (string)", "function symbol() view returns (string)", "function description() view returns (string)", "function creator() view returns (address)", "function factory() view returns (address)", "function totalSupply() view returns (uint256)"];
 const FAC_TR = ["function tokenCount() view returns (uint256)", "function tokens(uint256) view returns (address)", "function poolOf(address) view returns (address)"];
+const FAC_V4_TRADE_ABI = [
+  "function tokenCount() view returns (uint256)",
+  "function tokens(uint256) view returns (address)",
+  "function poolOf(address) view returns (address)",
+  "function creatorOf(address) view returns (address)"
+];
+const POOL_V4_VERIFY_ABI = [
+  "function factory() view returns (address)",
+  "function token() view returns (address)",
+  "function wqor() view returns (address)",
+  "function seeded() view returns (bool)"
+];
 const POOL_ABI = [
   "function tokenReserve() view returns (uint256)",
   "function wqorReserve() view returns (uint256)",
@@ -1108,7 +1357,7 @@ const POOL_ABI = [
   "function eip712Domain() view returns (bytes1, string, string, uint256, address, bytes32, uint256[])",
   "function swap((address trader,bool buy,uint256 amountIn,uint256 minOut,uint256 nonce,uint256 deadline) s, bytes signature, uint256 permitDeadline, uint8 v, bytes32 r, bytes32 sv) returns (uint256)",
 ];
-const PERMIT_ABI = ["function name() view returns (string)", "function symbol() view returns (string)", "function balanceOf(address) view returns (uint256)", "function nonces(address) view returns (uint256)"];
+const PERMIT_ABI = ["function name() view returns (string)", "function symbol() view returns (string)", "function balanceOf(address) view returns (uint256)", "function nonces(address) view returns (uint256)", "function DOMAIN_SEPARATOR() view returns (bytes32)"];
 const INTENT_TYPES = { Swap: [{ name: "trader", type: "address" }, { name: "buy", type: "bool" }, { name: "amountIn", type: "uint256" }, { name: "minOut", type: "uint256" }, { name: "nonce", type: "uint256" }, { name: "deadline", type: "uint256" }] };
 const PERMIT_TYPES = { Permit: [{ name: "owner", type: "address" }, { name: "spender", type: "address" }, { name: "value", type: "uint256" }, { name: "nonce", type: "uint256" }, { name: "deadline", type: "uint256" }] };
 let tradeTokens = [], tradeSide = "buy", slipPct = 3, tradeBusy = false, tradeBal = { wqor: null, tok: null, qor: null };
@@ -1122,26 +1371,6 @@ const curToken = () => tradeTokens[Number($("t-token").value)];
 function tradeStatus(text, hash) {
   const el = $("t-status"); el.textContent = text;
   if (hash) { el.append(" "); el.append(hlink(hash)); }
-}
-
-async function loadTradeTokens() {
-  const fac = new ethers.Contract(FACTORY, FAC_TR, reader);
-  const n = Number(await fac.tokenCount());
-  const all = await Promise.all(Array.from({ length: n }, (_, i) => i).map(async (i) => {
-    const addr = await fac.tokens(i);
-    const pool = await fac.poolOf(addr);
-    if (pool === ethers.ZeroAddress) return null;
-    const t = new ethers.Contract(addr, TOK_META, reader);
-    const [sym, name, desc] = await Promise.all([t.symbol(), t.name(), t.description().catch(() => "")]);
-    return { addr, pool, sym, name, img: imgFrom(desc) };
-  }));
-  const out = all.filter(Boolean);
-  tradeTokens = out;
-  const sel = $("t-token"); const keep = sel.value; sel.textContent = "";
-  if (!out.length) { const o = document.createElement("option"); o.textContent = "No tokens yet"; sel.append(o); return; }
-  out.forEach((t, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = "$" + t.sym + ": " + t.name + (t.legacy ? " (legacy)" : ""); sel.append(o); });
-  if (keep && Number(keep) < out.length) sel.value = keep;
-  await refreshTrade();
 }
 
 async function refreshTrade() {
@@ -1167,9 +1396,14 @@ async function refreshTrade() {
 
 async function tradeQuote() {
   const t = curToken(); const go = $("t-go");
+  if (!t || !t.factory || t.factory.toLowerCase() !== FACTORY_V4.toLowerCase()) {
+    go.disabled = true;
+    go.textContent = "Select a verified V4 token";
+    return;
+  }
   const s = $("t-amount").value.trim();
   if (!t) { go.disabled = true; go.textContent = "No token"; return; }
-  if (!/^\d+(\.\d+)?$/.test(s) || Number(s) <= 0) { $("t-out").textContent = "0.0"; $("t-min").textContent = ""; go.disabled = !!me; go.textContent = me ? "Enter an amount" : "Connect wallet"; if (!me) go.disabled = false; return; }
+  if (!/^\d+(\.\d+)?$/.test(s) || Number(s) <= 0) { $("t-out").textContent = "0.0"; $("t-min").textContent = ""; go.disabled = true; go.textContent = "Enter an amount"; return; }
   const buy = tradeSide === "buy";
   let amountIn;
   try { amountIn = ethers.parseUnits(s, 18); } catch (e) { go.disabled = true; go.textContent = "Invalid amount"; return; }
@@ -1206,9 +1440,13 @@ $("t-max").onclick = () => {
 [[1, "s-1"], [3, "s-3"], [5, "s-5"]].forEach(([pct, id]) => { $(id).onclick = () => { slipPct = pct; ["s-1", "s-3", "s-5"].forEach((x) => $(x).classList.toggle("on", x === id)); tradeQuote().catch(() => {}); }; });
 
 $("t-go").onclick = async () => {
+  const t = curToken();
+  if (!t || !t.factory || t.factory.toLowerCase() !== FACTORY_V4.toLowerCase()) {
+    toast("Select a verified V4 token");
+    return;
+  }
   if (!me) return connectWallet();
   if (tradeBusy) return;
-  const t = curToken(); if (!t) return;
   tradeBusy = true; $("t-go").disabled = true; $("t-status").textContent = "";
   try {
     const sAmt = $("t-amount").value.trim();
@@ -1223,7 +1461,20 @@ $("t-go").onclick = async () => {
     }
     const signer = await getSigner();
     const trader = await signer.getAddress();
-    const pool = t.pool;
+    const walletChain = await eth().request({ method: "eth_chainId" });
+    if (BigInt(walletChain) !== BigInt(CHAIN_ID))
+      throw new Error("Wallet is not on Diana chain 9800");
+
+    if (t.factory.toLowerCase() !== FACTORY_V4.toLowerCase())
+      throw new Error("Selected token is not from the V4 factory");
+
+    const fac = new ethers.Contract(FACTORY_V4, FAC_V4_TRADE_ABI, reader);
+    const canonical = await resolveV4Token(t.addr, fac);
+    if (canonical.addr.toLowerCase() !== t.addr.toLowerCase() ||
+        canonical.pool.toLowerCase() !== t.pool.toLowerCase())
+      throw new Error("Selected token or pool is not canonical V4");
+
+    const pool = canonical.pool;
     if (buy) {
       const wq = new ethers.Contract(WQOR, WQ_FULL, signer);
       const wqBal = await wq.balanceOf(trader);
@@ -1244,14 +1495,30 @@ $("t-go").onclick = async () => {
     const now = Math.floor(Date.now() / 1000);
     const intent = { trader, buy, amountIn, minOut, nonce: BigInt(Date.now()), deadline: BigInt(now + 900) };
     const inMeta = new ethers.Contract(inTok, PERMIT_ABI, reader);
-    const [inName, nonce] = await Promise.all([inMeta.name(), inMeta.nonces(trader)]);
+    const [inName, nonce, onChainPermitDomain] = await Promise.all([
+      inMeta.name(), inMeta.nonces(trader), inMeta.DOMAIN_SEPARATOR()
+    ]);
+    const permitDomain = {
+      name: inName, version: "1",
+      chainId: CHAIN_ID, verifyingContract: inTok
+    };
+    const localPermitDomain = ethers.TypedDataEncoder.hashDomain(permitDomain);
+    if (localPermitDomain.toLowerCase() !== onChainPermitDomain.toLowerCase())
+      throw new Error("Permit domain does not match the input token");
     const permitDeadline = BigInt(now + 900);
 
     tradeStatus("1 of 3: sign the permit in your wallet (no gas).");
     const permitRaw = await eth().request({ method: "eth_signTypedData_v4", params: [trader, typedPayload(
-      { name: inName, version: "1", chainId: CHAIN_ID, verifyingContract: inTok }, PERMIT_TYPES, "Permit",
+      permitDomain, PERMIT_TYPES, "Permit",
       { owner: trader, spender: pool, value: amountIn, nonce, deadline: permitDeadline })] });
     const permitSig = ethers.Signature.from(permitRaw);
+    const permitSigner = ethers.verifyTypedData(
+      permitDomain, PERMIT_TYPES,
+      { owner: trader, spender: pool, value: amountIn, nonce, deadline: permitDeadline },
+      permitRaw
+    );
+    if (permitSigner.toLowerCase() !== trader.toLowerCase())
+      throw new Error("Permit signature does not match the trader");
     tradeStatus("2 of 3: sign the trade request in your wallet (no gas).");
     const poolC = new ethers.Contract(pool, POOL_ABI, reader);
     const poolDomain = { name: "Reqo Pool", version: "1", chainId: CHAIN_ID, verifyingContract: pool };
@@ -1353,7 +1620,7 @@ async function loadDashboard() {
       const [symbol, name, desc, creator, supply] = await Promise.all([t.symbol(), t.name(), t.description().catch(() => ""), t.creator().catch(() => ""), t.totalSupply()]);
       let wq = null;
       if (pool !== ethers.ZeroAddress) { try { wq = await new ethers.Contract(pool, POOL_ABI, reader).wqorReserve(); } catch (e) {} }
-      return { addr, symbol, name, img: imgFrom(desc), desc: desc.replace(/\s*img:\S+/, "").trim().slice(0, 90), sub: fmtUnits(supply) + " supply" + (creator ? " · by " + short(creator) : "") + (t && t.factory === FACTORY_V3 ? " · Legacy, no PQC check" : ""), badge: wq !== null ? "Pool seeded" : "No pool", good: wq !== null, extra: wq !== null ? fmtUnits(wq) + " WQOR" : "" };
+      return { addr, symbol, name, img: imgFrom(desc), desc: desc.replace(/\s*img:\S+/, "").trim().slice(0, 90), sub: fmtUnits(supply) + " supply" + (creator ? " · by " + short(creator) : "") + (t.factory === FACTORY_V3 ? " · Legacy, no PQC check" : ""), badge: wq !== null ? "Pool seeded" : "No pool", good: wq !== null, extra: wq !== null ? fmtUnits(wq) + " WQOR" : "" };
     }));
     list.textContent = "";
     for (const r of rows) list.append(tokenRow(r, () => openTradeFor(r.addr)));
@@ -1419,6 +1686,42 @@ function typedPayload(domain, types, primaryType, message) {
 }
 
 // ---- Listing from both factories (V3 launches stay visible) ----
+async function resolveV4Token(addr, fac) {
+  if (!ethers.isAddress(addr) || await reader.getCode(addr) === "0x")
+    throw new Error("Invalid V4 token contract");
+
+  const token = new ethers.Contract(addr, TOK_META, reader);
+  const [sym, name, desc, pool, creator, tokenFactory, factoryCreator] =
+    await Promise.all([
+      token.symbol(), token.name(),
+      token.description().catch(() => ""),
+      fac.poolOf(addr), token.creator(),
+      token.factory(), fac.creatorOf(addr)
+    ]);
+
+  if (pool === ethers.ZeroAddress || creator === ethers.ZeroAddress ||
+      await reader.getCode(pool) === "0x")
+    throw new Error("V4 token has no deployed pool or creator");
+
+  const pc = new ethers.Contract(pool, POOL_V4_VERIFY_ABI, reader);
+  const [poolFactory, poolToken, poolWqor, seeded] = await Promise.all([
+    pc.factory(), pc.token(), pc.wqor(), pc.seeded()
+  ]);
+
+  const eq = (a, b) => a.toLowerCase() === b.toLowerCase();
+  if (!eq(tokenFactory, FACTORY_V4) ||
+      !eq(factoryCreator, creator) ||
+      !eq(poolFactory, FACTORY_V4) ||
+      !eq(poolToken, addr) ||
+      !eq(poolWqor, WQOR) || !seeded)
+    throw new Error("V4 token/pool verification failed");
+
+  return {
+    addr, pool, sym, name, creator, img: imgFrom(desc),
+    factory: FACTORY_V4, legacy: false
+  };
+}
+
 async function allFactoryTokens() {
   const out = [];
   for (const fa of FACTORY_LIST) {
@@ -1431,19 +1734,62 @@ async function allFactoryTokens() {
 }
 
 async function loadTradeTokens() {
-  const all = (await allFactoryTokens()).filter((t) => t.pool !== ethers.ZeroAddress);
-  const out = await Promise.all(all.map(async (t) => {
-    const c = new ethers.Contract(t.addr, TOK_META, reader);
-    const [sym, name, desc] = await Promise.all([c.symbol(), c.name(), c.description().catch(() => "")]);
-    return { addr: t.addr, pool: t.pool, sym, name, img: imgFrom(desc), legacy: t.factory === FACTORY_V3 };
-  }));
-  tradeTokens = out;
-  const sel = $("t-token"); const keep = sel.value; sel.textContent = "";
-  if (!out.length) { const o = document.createElement("option"); o.textContent = "No tokens yet"; sel.append(o); return; }
-  out.forEach((t, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = "$" + t.sym + ": " + t.name + (t.legacy ? " (legacy)" : ""); sel.append(o); });
-  if (keep && Number(keep) < out.length) sel.value = keep;
-  await refreshTrade();
+  const sel = $("t-token");
+  const keep = sel.value;
+  tradeTokens = [];
+  sel.textContent = "";
+
+  try {
+    const network = await reader.getNetwork();
+    if (Number(network.chainId) !== CHAIN_ID)
+      throw new Error("Read-only provider is not on Diana chain 9800");
+
+    const fac = new ethers.Contract(FACTORY_V4, FAC_V4_TRADE_ABI, reader);
+    if (await reader.getCode(FACTORY_V4) === "0x")
+      throw new Error("V4 factory code is missing");
+
+    const n = Number(await fac.tokenCount());
+    if (!Number.isSafeInteger(n) || n < 0 || n > 10000)
+      throw new Error("Invalid V4 token count");
+
+    for (let i = 0; i < n; i++) {
+      const addr = await fac.tokens(i);
+      tradeTokens.push(await resolveV4Token(addr, fac));
+    }
+
+    if (!tradeTokens.length) {
+      const o = document.createElement("option");
+      o.textContent = "No V4 tokens available";
+      sel.append(o);
+      $("t-go").disabled = true;
+      $("t-go").textContent = "No V4 tokens";
+      $("t-status").textContent = "No tokens are currently registered in the V4 factory.";
+      return;
+    }
+
+    tradeTokens.forEach((t, i) => {
+      const o = document.createElement("option");
+      o.value = String(i);
+      o.textContent = "$" + t.sym + ": " + t.name;
+      sel.append(o);
+    });
+
+    if (keep && Number(keep) < tradeTokens.length) sel.value = keep;
+    await refreshTrade();
+  } catch (e) {
+    tradeTokens = [];
+    sel.textContent = "";
+    const o = document.createElement("option");
+    o.textContent = "V4 verification failed";
+    sel.append(o);
+    $("t-go").disabled = true;
+    $("t-go").textContent = "Trading unavailable";
+    $("t-status").textContent = "V4 verification failed: " + errText(e);
+    throw e;
+  }
 }
+
+
 
 async function loadDashboard() {
   const list = $("d-list");

@@ -25,10 +25,19 @@ say "found $N vectors"
 
 for i in $(seq 0 $((N-1))); do
   say "step 3.$i: vector $i"
-  python3 -c 'import json
+  mapfile -t VEC < <(python3 -c 'import json
 c = json.load(open("'"$VECTORS"'"))["cases"]['"$i"']
-print(c["publicKey"]); print(c["signature"]); print(c["message"])' > /tmp/v.txt
-  PK=$(sed -n 1p /tmp/v.txt); SIG=$(sed -n 2p /tmp/v.txt); MSG=$(sed -n 3p /tmp/v.txt)
+print("0x" + c["publicKey"]); print("0x" + c["signature"]); print("0x" + c["message"])')
+
+  if [ "${#VEC[@]}" -ne 3 ] || [[ "${VEC[0]}" != 0x* ]] || [[ "${VEC[1]}" != 0x* ]] || [[ "${VEC[2]}" != 0x* ]]; then
+    say "FAIL vector $i: invalid or missing vector data"
+    FAILS=$((FAILS+1))
+    continue
+  fi
+
+  PK="${VEC[0]}"
+  SIG="${VEC[1]}"
+  MSG="${VEC[2]}"
   R=$(call call $VERIFY "pqcVerify(bytes,bytes,bytes)(bool)" "$PK" "$SIG" "$MSG")
   [ "$R" = "true" ] && say "PASS vector $i verifies" || { say "FAIL vector $i: got '$R'"; FAILS=$((FAILS+1)); }
   if [ "$i" = "0" ]; then
