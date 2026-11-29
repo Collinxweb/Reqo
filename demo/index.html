@@ -694,22 +694,38 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
     $("t-status").textContent = input > 0 ? "Buy input prepared for the missing " + fmt(shortfall, 4) + " $" + t.sym + ". Includes a 5% sample quote cushion. Review the quote and balance. No purchase was made." : "The sample pool cannot quote enough output for this shortfall.";
   }
   function simulateDemoLiquidity(t, wqor) {
-    const tokenNeed = wqor * t.pool / t.poolW, balance = S.holdings[t.sym] || 0;
-    if (!(wqor > 0) || !Number.isFinite(tokenNeed)) { $("cd-add-status").textContent = "Enter a valid QOR amount."; return; }
-    if (wqor > (S.holdings.WQOR || 0)) { $("cd-add-status").textContent = "Insufficient WQOR in this sample wallet. Reduce the amount or use the Buy/Wrap flow shown in the live app."; return; }
-    if (balance < tokenNeed) {
-      const missing = tokenNeed - balance;
-      $("cd-add-status").textContent = "Insufficient $" + t.sym + ": need " + fmt(tokenNeed, 4) + ", wallet holds " + fmt(balance, 4) + ", missing " + fmt(missing, 4) + ". ";
-      const b = document.createElement("button"); b.className = "chip"; b.textContent = "Buy missing $" + t.sym; b.onclick = () => prepareDemoBuy(t, missing); $("cd-add-status").append(b); return;
+    const tokenNeed = wqor * t.pool / t.poolW;
+
+    if (!(wqor > 0) || !Number.isFinite(tokenNeed)) {
+      $("cd-add-status").textContent = "Enter a valid positive QOR amount.";
+      return;
     }
+
     $("cd-add-go").disabled = true;
-    $("cd-add-status").textContent = "Preflight passed. Simulating token approval, WQOR approval and pool top-up…";
+    $("cd-add-status").textContent = "Simulating liquidity top-up…";
+
     setTimeout(() => {
-      t.pool += tokenNeed; t.poolW += wqor; S.holdings[t.sym] -= tokenNeed; S.holdings.WQOR -= wqor;
-      S.activity.unshift({ title: "Liquidity added · $" + t.sym, detail: fmt(tokenNeed, 4) + " tokens + " + fmt(wqor, 7) + " WQOR (sample)", when: "just now" });
-      renderCreatorDetail(); $("cd-add").hidden = false; setupDemoAddPanel(t); $("cd-add-status").textContent = "Liquidity top-up simulated successfully. No transaction was sent on-chain."; $("cd-add-go").disabled = false;
-    }, 850);
+      // Demo only: no wallet balance restrictions or deductions.
+      t.pool += tokenNeed;
+      t.poolW += wqor;
+
+      S.activity.unshift({
+        title: "Liquidity added · $" + t.sym,
+        detail: fmt(tokenNeed, 4) + " tokens + " + fmt(wqor, 7) + " WQOR (sample)",
+        when: "just now"
+      });
+
+      renderCreatorDetail();
+      $("cd-add").hidden = false;
+      setupDemoAddPanel(t);
+
+      $("cd-add-status").textContent =
+        "Liquidity top-up simulated successfully. Any positive amount is accepted in this demo. No wallet signatures or on-chain transactions.";
+
+      $("cd-add-go").disabled = false;
+    }, 450);
   }
+
   $("set-creator").onclick = () => { show("creator"); renderCreator(); };
   $("cr-refresh").onclick = () => { renderCreator(); toast("Creator tokens refreshed (sample)."); };
   $("cd-back").onclick = () => { show("creator"); renderCreator(); };
