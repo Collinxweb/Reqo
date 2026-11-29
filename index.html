@@ -346,6 +346,13 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
     <div class="card" id="cd-info" style="padding:16px"></div>
     <div class="card" id="cd-liq" style="padding:16px"></div>
     <div class="card" style="padding:16px"><div class="lbl">Quick actions</div><div id="cd-actions" style="display:grid;gap:8px;margin-top:8px"></div></div>
+    <div class="card" id="cd-add" hidden style="padding:16px">
+      <div class="lbl">Add liquidity</div>
+      <div class="muted small" id="cd-add-rule" style="margin:4px 0 10px"></div>
+      <input id="cd-wqor" inputmode="decimal" placeholder="WQOR to add" style="width:100%;padding:12px;border-radius:14px;border:1px solid rgba(128,128,128,.3);background:transparent;color:inherit;font:inherit">
+      <button class="btn" id="cd-add-go">Add liquidity</button>
+      <div class="small" id="cd-add-status" style="margin-top:8px"></div>
+    </div>
     <div class="card" id="cd-banner" style="padding:14px"></div>
   </section>
 
@@ -1858,26 +1865,32 @@ document.querySelectorAll("[data-doc]").forEach((b) => b.onclick = () => {
 });
 $("menu-btn").addEventListener("click", () => setTimeout(refreshSettings, 60));
 
-// ---- Creator dashboard (v4.18.0): every value is read from the chain ----
-const FACTORY_V5_ADDR = ""; // set to the V5 factory address once it is in the app
+// ---- Creator dashboard (v4.19.0): V5 tokens only, read from the chain ----
+const FACTORY_V5_ADDR = "0x3e5a6f7461765528bd51a0901666db0179eff869"; // Reqo V5 factory, QoreChain Diana testnet (chain 9800)
+const TOP_ABI = ["function topUp(uint256,uint256)"];
+const APPROVE_ABI = ["function approve(address,uint256) returns (bool)", "function allowance(address,address) view returns (uint256)"];
 let creatorList = [];
-async function creatorTokens() {
-  const all = await allFactoryTokens();
+function gcd(a, b) { while (b) { [a, b] = [b, a % b]; } return a; }
+async function v5Tokens() {
+  if (!FACTORY_V5_ADDR) return null;
+  const fac = new ethers.Contract(FACTORY_V5_ADDR, FAC_LIST_ABI, reader);
+  const n = Number(await fac.tokenCount());
+  const addrs = await Promise.all(Array.from({ length: n }, (_, i) => fac.tokens(i)));
   const out = [];
-  for (const t of all) {
-    const c = new ethers.Contract(t.addr, TOK_META, reader);
+  for (const addr of addrs) {
+    const pool = await fac.poolOf(addr);
+    const c = new ethers.Contract(addr, TOK_META, reader);
     const [sym, name, desc, creator, supply] = await Promise.all([
       c.symbol(), c.name(), c.description().catch(() => ""), c.creator().catch(() => ethers.ZeroAddress), c.totalSupply()
     ]);
     if (!me || creator.toLowerCase() !== me.toLowerCase()) continue;
     let tokenR = 0n, wqorR = 0n;
     try {
-      const p = new ethers.Contract(t.pool, POOL_ABI, reader);
+      const p = new ethers.Contract(pool, POOL_ABI, reader);
       [tokenR, wqorR] = await Promise.all([p.tokenReserve(), p.wqorReserve()]);
     } catch (e) {}
-    out.push({ addr: t.addr, pool: t.pool, factory: t.factory, sym, name,
-      desc: desc.replace(/\s*img:\S+/, "").trim(), supply, tokenR, wqorR,
-      pqc: t.factory !== FACTORY_V3 });
+    out.push({ addr, pool, sym, name, creator, supply, tokenR, wqorR,
+      desc: desc.replace(/\s*img:\S+/, "").trim() });
   }
   return out;
 }
@@ -1885,11 +1898,10 @@ function creatorRow(t) {
   const row = document.createElement("div");
   row.className = "tok-row"; row.style.cursor = "pointer";
   row.onclick = () => openCreatorDetail(t);
-  const av = document.createElement("div"); av.className = "cd-avatar";
-  av.textContent = (t.sym || "?")[0];
+  const av = document.createElement("div"); av.className = "cd-avatar"; av.textContent = (t.sym || "?")[0];
   const meta = document.createElement("div"); meta.className = "tok-meta";
   const nm = document.createElement("div"); nm.className = "tok-name"; nm.textContent = t.name + " ";
-  const b = document.createElement("span"); b.className = "badge" + (t.pqc ? " good" : ""); b.textContent = t.pqc ? "PQC launch" : "Legacy";
+  const b = document.createElement("span"); b.className = "badge good"; b.textContent = "PQC launch";
   nm.append(b);
   const sub = document.createElement("div"); sub.className = "tok-sub";
   sub.textContent = "$" + t.sym + " · " + short(t.addr);
@@ -1902,13 +1914,14 @@ function creatorRow(t) {
 }
 async function renderCreator() {
   const list = $("cr-list");
-  if (!me) { $("cr-sub").textContent = "Connect your wallet to view your tokens."; list.innerHTML = ""; creatorList = []; return; }
-  $("cr-sub").textContent = "Loading from the chain…";
+  list.innerHTML = "";
+  if (!me) { $("cr-sub").textContent = "Connect your wallet to view your tokens."; creatorList = []; return; }
+  if (!FACTORY_V5_ADDR) { $("cr-sub").textContent = "V5 factory address is not set in the app yet."; creatorList = []; return; }
+  $("cr-sub").textContent = "Loading V5 tokens from the chain…";
   try {
-    creatorList = await creatorTokens();
-    $("cr-sub").textContent = creatorList.length + " token" + (creatorList.length === 1 ? "" : "s") + " created by " + short(me);
-    list.innerHTML = "";
-    if (!creatorList.length) { list.innerHTML = '<div class="muted small" style="padding:14px">You have not created a token yet.</div>'; return; }
+    creatorList = await v5Tokens();
+    $("cr-sub").textContent = creatorList.length + " V5 token" + (creatorList.length === 1 ? "" : "s") + " created by " + short(me);
+    if (!creatorList.length) { list.innerHTML = '<div class="muted small" style="padding:14px">You have not created a V5 token yet.</div>'; return; }
     creatorList.forEach((t) => list.append(creatorRow(t)));
   } catch (e) { $("cr-sub").textContent = "Could not load tokens from the chain."; }
 }
@@ -1917,6 +1930,53 @@ function kv(label, value) {
   const a = document.createElement("span"); a.className = "muted small"; a.textContent = label;
   const b = document.createElement("span"); b.style.fontWeight = "700"; b.textContent = value;
   r.append(a, b); return r;
+}
+function setupAddPanel(t) {
+  const g = t.tokenR && t.wqorR ? gcd(t.tokenR, t.wqorR) : 0n;
+  const step = g ? t.wqorR / g : 0n, tstep = g ? t.tokenR / g : 0n;
+  $("cd-add-rule").textContent = g
+    ? "Enter a multiple of " + fmtUnits(step) + " WQOR. Each step adds " + fmtUnits(tstep) + " $" + t.sym + " with it, so the price stays the same."
+    : "This pool has no liquidity to match yet.";
+  $("cd-add-go").onclick = () => addLiquidity(t);
+  $("cd-add-status").textContent = "";
+}
+async function addLiquidity(t) {
+  const status = $("cd-add-status");
+  status.textContent = "";
+  try {
+    const wqorIn = ethers.parseUnits($("cd-wqor").value.trim() || "0", 18);
+    if (wqorIn <= 0n) throw new Error("Enter a WQOR amount.");
+    const g = gcd(t.tokenR, t.wqorR);
+    if (!g) throw new Error("This pool has no liquidity to match yet.");
+    const wqorStep = t.wqorR / g, tokenStep = t.tokenR / g;
+    if (wqorIn % wqorStep !== 0n) throw new Error("Enter a multiple of " + fmtUnits(wqorStep) + " WQOR so the price stays exact.");
+    const tokenIn = (wqorIn / wqorStep) * tokenStep;
+    const signer = await getSigner();
+    const who = await signer.getAddress();
+    if (who.toLowerCase() !== t.creator.toLowerCase()) throw new Error("Only the creator can add liquidity to this token.");
+    const tok = new ethers.Contract(t.addr, APPROVE_ABI, signer);
+    const wq = new ethers.Contract(WQOR, APPROVE_ABI, signer);
+    showLoader("Checking approvals…");
+    if ((await tok.allowance(who, t.pool)) < tokenIn) {
+      showLoader("Approving " + fmtUnits(tokenIn) + " $" + t.sym + "…");
+      await (await tok.approve(t.pool, tokenIn)).wait();
+    }
+    if ((await wq.allowance(who, t.pool)) < wqorIn) {
+      showLoader("Approving " + fmtUnits(wqorIn) + " WQOR…");
+      await (await wq.approve(t.pool, wqorIn)).wait();
+    }
+    showLoader("Adding liquidity…");
+    const tx = await (new ethers.Contract(t.pool, TOP_ABI, signer)).topUp(tokenIn, wqorIn);
+    await tx.wait();
+    const p = new ethers.Contract(t.pool, POOL_ABI, reader);
+    t.tokenR = await p.tokenReserve();
+    t.wqorR = await p.wqorReserve();
+    showSuccess("Liquidity added", fmtUnits(wqorIn) + " WQOR and " + fmtUnits(tokenIn) + " $" + t.sym + " added to the pool.", tx.hash, null);
+    openCreatorDetail(t);
+  } catch (e) {
+    hideLoader();
+    status.textContent = errText(e);
+  }
 }
 function openCreatorDetail(t) {
   const price = t.tokenR > 0n ? Number(ethers.formatUnits(t.wqorR, 18)) / Number(ethers.formatUnits(t.tokenR, 18)) : 0;
@@ -1949,11 +2009,15 @@ function openCreatorDetail(t) {
   pool.innerHTML = "<span>View pool and trade</span><span>›</span>";
   pool.onclick = () => { show("trade"); $("t-token").value = t.sym; renderTrade(); };
   acts.append(copy, pool);
+  if (me && t.creator.toLowerCase() === me.toLowerCase()) {
+    const add = document.createElement("button"); add.className = "cd-action";
+    add.innerHTML = "<span>Add liquidity</span><span>›</span>";
+    add.onclick = () => { const panel = $("cd-add"); panel.hidden = !panel.hidden; setupAddPanel(t); };
+    acts.append(add);
+  }
+  $("cd-add").hidden = true;
 
-  const banner = $("cd-banner");
-  banner.textContent = t.pqc
-    ? "Launched through the post-quantum factory: authorization applies to this launch."
-    : "Legacy launch through MemeFactoryV3: no post-quantum check.";
+  $("cd-banner").textContent = "Launched through the post-quantum factory: authorization applies to this launch.";
   show("creator-detail");
 }
 $("set-creator").onclick = () => { show("creator"); renderCreator(); };
