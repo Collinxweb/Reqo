@@ -2044,10 +2044,6 @@ async function renderDashboard() {
     list.textContent = "";
     if (!shown.length) { list.textContent = dashTab === "launches" ? "You have not launched a token yet." : "No tokens launched yet."; return; }
     for (const r of shown) list.append(dashRow(r, () => {
-      if (r.factory === FACTORY_V5) {
-        toast("V5 trading is not enabled yet.");
-        return;
-      }
       openTradeFor(r.addr);
     }));
   } catch (e) { list.textContent = "Could not load tokens from the chain: " + errText(e); }
