@@ -1137,6 +1137,60 @@ $("dlg-sign").onclick = async () => {
     if (!qs || !qs.pq || !qs.pq.signature) throw new Error("QoreX returned no post-quantum signature.");
     const pqSig = ethers.hexlify(Uint8Array.from(atob(qs.pq.signature), (c) => c.charCodeAt(0)));
 
+    // V5 launch preflight: reject invalid requests before wallet transactions.
+    const nameBytes = new TextEncoder().encode(launchDraft.name);
+    const symbolBytes = new TextEncoder().encode(launchDraft.symbol);
+    const descriptionBytes = new TextEncoder().encode(launchDraft.description);
+
+    if (nameBytes.length < 1 || nameBytes.length > 32 ||
+        !/^[\x20-\x7e]+$/.test(launchDraft.name))
+      throw new Error("V5: name must be 1-32 printable ASCII characters");
+
+    if (symbolBytes.length < 1 || symbolBytes.length > 10 ||
+        !/^[A-Z0-9]+$/.test(launchDraft.symbol))
+      throw new Error("V5: symbol must be 1-10 uppercase letters or digits");
+
+    if (descriptionBytes.length > 280)
+      throw new Error("V5: description exceeds 280 bytes");
+
+    if (supplyN <= 0n || supplyN > 1000000000000n)
+      throw new Error("V5: supply must be between 1 and 1 trillion");
+
+    const preflightRegistry = new ethers.Contract(
+      await fac.registry(), REGISTRY_V5_ABI, reader
+    );
+    const ticker = await preflightRegistry.tickerKey(launchDraft.symbol);
+    const existing = await preflightRegistry.tokenByTicker(ticker);
+    if (existing !== ethers.ZeroAddress)
+      throw new Error("V5: ticker already registered");
+
+    // Check each piece on its own, so the failing step is named.
+    const rpcErr = (e) => JSON.stringify({ code: e.code, msg: e.shortMessage || e.message, data: e.data, rpc: e.info && e.info.error ? e.info.error : null }).slice(0, 260);
+    const pqcIface = new ethers.Interface(["function pqcVerify(bytes,bytes,bytes) view returns (bool)"]);
+    const keyIface = new ethers.Interface(KEY_ABI);
+    try {
+      await reader.call({ to: PQC_KEY_STATUS, data: keyIface.encodeFunctionData("pqcKeyStatus", [addr]) });
+    } catch (e) { throw new Error("step A, key status call: " + rpcErr(e)); }
+    let verifyRaw;
+    try {
+      verifyRaw = await reader.call({ to: "0x0000000000000000000000000000000000000a01", data: pqcIface.encodeFunctionData("pqcVerify", [registeredKey, pqSig, fullMsg]) });
+    } catch (e) { throw new Error("step B, signature check call: " + rpcErr(e)); }
+    if (!pqcIface.decodeFunctionResult("pqcVerify", verifyRaw)[0]) throw new Error("step B: the chain rejects this signature for this request");
+    const preBal = await wq.balanceOf(addr);
+    const preAllowance = await wq.allowance(addr, FACTORY_V5);
+
+    if (preBal >= SEED && preAllowance >= SEED) {
+      try {
+        await fac.createToken.staticCall(
+          launchDraft.name, launchDraft.symbol, supplyN,
+          launchDraft.description, nonce, deadline,
+          registeredKey, pqSig, { gasLimit: 8000000n }
+        );
+      } catch (e) {
+        throw new Error("V5 preflight simulation: " + rpcErr(e));
+      }
+    }
+
     const bal = await wq.balanceOf(addr);
     if (bal < SEED) {
       setProgress({ ...pg, text: "Step 1 of 3: wrap QOR into WQOR. Confirm in your wallet." }); const s1 = addStep("1. Wrap QOR into WQOR: confirm in your wallet");
@@ -1152,18 +1206,6 @@ $("dlg-sign").onclick = async () => {
       await tx.wait(); s2.textContent = "2. Approve confirmed. "; s2.append(hlink(tx.hash));
     }
     setProgress({ ...pg, text: "Step 3 of 3: create the token. Confirm in your wallet." }); const s3 = addStep("3. Create the token: confirm in your wallet");
-    // Check each piece on its own, so the failing step is named.
-    const rpcErr = (e) => JSON.stringify({ code: e.code, msg: e.shortMessage || e.message, data: e.data, rpc: e.info && e.info.error ? e.info.error : null }).slice(0, 260);
-    const pqcIface = new ethers.Interface(["function pqcVerify(bytes,bytes,bytes) view returns (bool)"]);
-    const keyIface = new ethers.Interface(KEY_ABI);
-    try {
-      await reader.call({ to: PQC_KEY_STATUS, data: keyIface.encodeFunctionData("pqcKeyStatus", [addr]) });
-    } catch (e) { throw new Error("step A, key status call: " + rpcErr(e)); }
-    let verifyRaw;
-    try {
-      verifyRaw = await reader.call({ to: "0x0000000000000000000000000000000000000a01", data: pqcIface.encodeFunctionData("pqcVerify", [registeredKey, pqSig, fullMsg]) });
-    } catch (e) { throw new Error("step B, signature check call: " + rpcErr(e)); }
-    if (!pqcIface.decodeFunctionResult("pqcVerify", verifyRaw)[0]) throw new Error("step B: the chain rejects this signature for this request");
     try {
       await fac.createToken.staticCall(launchDraft.name, launchDraft.symbol, supplyN, launchDraft.description, nonce, deadline, registeredKey, pqSig, { gasLimit: 8000000n });
     } catch (e) {
