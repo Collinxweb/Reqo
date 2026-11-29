@@ -475,7 +475,8 @@ const COPY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 // ---- v4 launch and multi-factory listing ----
 const FACTORY_V3 = "0x65353cD68F5f0E3e6FD3c578f1215E36dA25Ed8f";
 const FACTORY_V4 = "0xcD9eAC95a40FC237a634BB792bE44e899B9d0F57";
-const FACTORY_LIST = [FACTORY_V3, FACTORY_V4];
+const FACTORY_V5 = "0x3e5a6f7461765528bd51a0901666db0179eff869";
+const FACTORY_LIST = [FACTORY_V3, FACTORY_V4, FACTORY_V5];
 const PQC_KEY_STATUS = "0x0000000000000000000000000000000000000a02";
 const FAC_V4 = [
   "function createToken(string,string,uint256,string,uint256,uint256,bytes,bytes) returns (address)",
@@ -684,24 +685,28 @@ async function prepareAITopUp(text) {
       ? tb / unitT : available / unitW;
 
     if (lots === 0n) {
-      const tokenShort = tb < unitT;
-      const quoteShort = available < unitW;
-      const missing = [
-        ...(tokenShort ? ["$" + t.sym + " balance"] : []),
-        ...(quoteShort ? ["WQOR/native QOR balance"] : [])
-      ].join(" and ");
+      t.tokenR = tr;
+      t.wqorR = wr;
+      openCreatorDetail(t);
 
-      throw new Error(
-        "Insufficient " + missing + ". Smallest exact pair: " +
-        ethers.formatUnits(unitT, Number(td)) + " $" + t.sym +
-        " + " + ethers.formatUnits(unitW, Number(wd)) + " WQOR. " +
-        "Wallet: " + ethers.formatUnits(tb, Number(td)) + " $" + t.sym +
-        ", " + ethers.formatUnits(wb, Number(wd)) + " WQOR, " +
-        ethers.formatEther(native) + " native QOR. " +
-        "Gas reserve: 0.1 QOR."
+      const input = $("cd-wqor");
+      if (!input) throw new Error("Creator top-up input unavailable.");
+
+      input.value = ethers.formatUnits(unitW, Number(wd));
+
+      addMsg("ai",
+        "Minimum exact-ratio top-up prepared for $" + t.sym +
+        ": " + ethers.formatUnits(unitT, Number(td)) +
+        " tokens + " + input.value + " QOR. " +
+        "Your token balance is " +
+        ethers.formatUnits(tb, Number(td)) +
+        ". Review the creator panel. No transaction was sent."
       );
+      return true;
     }
 
+    t.tokenR = tr;
+    t.wqorR = wr;
     openCreatorDetail(t);
     const input = $("cd-wqor");
     if (!input) throw new Error("Creator top-up input unavailable.");
@@ -864,13 +869,19 @@ async function loadWallet() {
     const rows = [{ sym: "QOR", kind: "native", sub: "Native · QoreChain", bal: qor, tag: "Native" }];
     const w = new ethers.Contract(WQOR, ERC20, reader);
     rows.push({ sym: "WQOR", kind: "erc20", addr: WQOR, sub: "Wrapped QOR · quote asset", bal: await w.balanceOf(me), tag: "Quote" });
-    const fac = new ethers.Contract(FACTORY, FAC_ABI, reader);
-    const n = Number(await fac.tokenCount());
-    const tokenRows = await Promise.all(Array.from({ length: n }, (_, i) => i).map(async (i) => {
-      const addr = await fac.tokens(i);
-      const t = new ethers.Contract(addr, ERC20, reader);
-      const [sym, name, bal, desc] = await Promise.all([t.symbol(), t.name(), t.balanceOf(me), t.description().catch(() => "")]);
-      return { sym, kind: "erc20", addr, img: imgFrom(desc), sub: name + " · " + short(addr), bal, tag: name };
+    const all = await allFactoryTokens();
+    const tokenRows = await Promise.all(all.map(async (entry) => {
+      const t = new ethers.Contract(entry.addr, ERC20, reader);
+      const [sym, name, bal, desc] = await Promise.all([
+        t.symbol(), t.name(), t.balanceOf(me),
+        t.description().catch(() => "")
+      ]);
+      return {
+        sym, kind: "erc20", addr: entry.addr,
+        img: imgFrom(desc),
+        sub: name + " · " + short(entry.addr),
+        bal, tag: name
+      };
     }));
     rows.push(...tokenRows);
     $("w-total").textContent = fmtUnits(qor) + " QOR";
@@ -1699,7 +1710,7 @@ async function renderDashboard() {
       const [symbol, name, desc, creator] = await Promise.all([
         c.symbol(), c.name(), c.description().catch(() => ""), c.creator().catch(() => ethers.ZeroAddress)
       ]);
-      return { addr: t.addr, symbol, name, desc: desc.replace(/\s*img:\S+/, "").trim(), img: imgFrom(desc), pqc: t.factory === FACTORY_V4,
+      return { addr: t.addr, symbol, name, desc: desc.replace(/\s*img:\S+/, "").trim(), img: imgFrom(desc), pqc: t.factory === FACTORY_V4 || t.factory === FACTORY_V5,
                mine: !!me && creator.toLowerCase() === me.toLowerCase() };
     }));
     const shown = dashTab === "launches" ? rows.filter((r) => r.mine) : rows;
@@ -1945,7 +1956,7 @@ document.querySelectorAll("[data-doc]").forEach((b) => b.onclick = () => {
 $("menu-btn").addEventListener("click", () => setTimeout(refreshSettings, 60));
 
 // ---- Creator dashboard (v4.19.0): V5 tokens only, read from the chain ----
-const FACTORY_V5_ADDR = "0x3e5a6f7461765528bd51a0901666db0179eff869"; // Reqo V5 factory, QoreChain Diana testnet (chain 9800)
+const FACTORY_V5_ADDR = FACTORY_V5; // Reqo V5 factory, QoreChain Diana testnet (chain 9800)
 const TOP_ABI = ["function topUp(uint256,uint256)"];
 const APPROVE_ABI = ["function approve(address,uint256) returns (bool)", "function allowance(address,address) view returns (uint256)"];
 let creatorList = [];
@@ -2025,6 +2036,12 @@ async function addLiquidity(t) {
   try {
     const wqorIn = ethers.parseUnits($("cd-wqor").value.trim() || "0", 18);
     if (wqorIn <= 0n) throw new Error("Enter a WQOR amount.");
+    const livePool = new ethers.Contract(t.pool, POOL_ABI, reader);
+    const [liveT, liveW] = await Promise.all([
+      livePool.tokenReserve(), livePool.wqorReserve()
+    ]);
+    t.tokenR = liveT;
+    t.wqorR = liveW;
     const g = gcd(t.tokenR, t.wqorR);
     if (!g) throw new Error("This pool has no liquidity to match yet.");
     const wqorStep = t.wqorR / g, tokenStep = t.tokenR / g;
@@ -2032,10 +2049,24 @@ async function addLiquidity(t) {
     const tokenIn = (wqorIn / wqorStep) * tokenStep;
     const signer = await getSigner();
     const who = await signer.getAddress();
+    if (!me || who.toLowerCase() !== me.toLowerCase())
+      throw new Error("Connected wallet changed. Reconnect and retry.");
     if (who.toLowerCase() !== t.creator.toLowerCase()) throw new Error("Only the creator can add liquidity to this token.");
     const tok = new ethers.Contract(t.addr, APPROVE_ABI, signer);
     const wq = new ethers.Contract(WQOR, APPROVE_ABI, signer);
     const wrapped = new ethers.Contract(WQOR, WQ_FULL, signer);
+    const balanceReader = new ethers.Contract(
+      t.addr,
+      ["function balanceOf(address) view returns (uint256)"],
+      reader
+    );
+    const tokenBal = await balanceReader.balanceOf(who);
+    if (tokenBal < tokenIn) {
+      throw new Error(
+        "Insufficient $" + t.sym + ": need " + fmtUnits(tokenIn) +
+        ", wallet holds " + fmtUnits(tokenBal) + "."
+      );
+    }
     const wrappedBal = await wrapped.balanceOf(who);
     if (wrappedBal < wqorIn) {
       const need = wqorIn - wrappedBal;
@@ -2055,6 +2086,16 @@ async function addLiquidity(t) {
     if ((await wq.allowance(who, t.pool)) < wqorIn) {
       showLoader("Approving " + fmtUnits(wqorIn) + " WQOR…");
       await (await wq.approve(t.pool, wqorIn)).wait();
+    }
+    const [currentT, currentW] = await Promise.all([
+      livePool.tokenReserve(), livePool.wqorReserve()
+    ]);
+    if (currentT !== liveT || currentW !== liveW) {
+      t.tokenR = currentT;
+      t.wqorR = currentW;
+      throw new Error(
+        "Pool reserves changed. Review the new exact ratio before retrying."
+      );
     }
     showLoader("Adding liquidity…");
     const tx = await (new ethers.Contract(t.pool, TOP_ABI, signer)).topUp(tokenIn, wqorIn);
