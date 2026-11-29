@@ -2495,7 +2495,10 @@ async function refreshCreatorDashboard() {
           ) throw new Error("Creator or pool verification failed");
 
           const pc = new ethers.Contract(t.pool, REQO_TU_POOL, reader);
-          const tc = new ethers.Contract(t.addr, REQO_TU_ERC, reader);
+          const tc = new ethers.Contract(t.addr, [
+  ...REQO_TU_ERC,
+  "function totalSupply() view returns (uint256)"
+], reader);
 
           const [tr, wr, supply, decimals] = await Promise.all([
             pc.tokenReserve(),
