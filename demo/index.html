@@ -1,220 +1,860 @@
-<!doctype html>
-<html lang="en" data-theme="dark">
+<!DOCTYPE html>
+<html data-theme="dark" lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Reqo — Interactive Demo</title>
+<!-- version: v4.16.7 design wired: swap preflight, redirects, non-blocking loader, live docs -->
+<title>Reqo sample walkthrough Reqo</title>
+<link rel="icon" href="logo.png">
 <style>
-:root{color-scheme:dark;--bg:#090c0b;--panel:#131816;--panel2:#1a211d;--line:#2a352e;--ink:#eef4ef;--muted:#91a097;--lime:#c6ff1a;--green:#39d98a;--red:#ff7777;--blue:#8bbcff;--shadow:0 18px 55px #0008}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif;padding-bottom:88px}
-button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}
-.wrap{max-width:1120px;margin:auto;padding:18px}header{display:flex;align-items:center;gap:12px;padding:5px 0 18px;position:sticky;top:0;background:#090c0bf2;backdrop-filter:blur(14px);z-index:8}
-.logo{width:38px;height:38px;border-radius:12px;background:var(--lime);color:#0a0d09;display:grid;place-items:center;font-weight:1000;font-size:20px}.brand{font-weight:950;font-size:21px;letter-spacing:.8px}.grow{flex:1}
-.eyebrow{color:var(--lime);font-size:10px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase}
-.muted{color:var(--muted)}.tiny{font-size:11px}.small{font-size:12px}
-.btn,.ghost,.tab,.chip{border:1px solid var(--line);border-radius:999px;padding:10px 15px;background:var(--panel2);color:var(--ink);font-weight:800}
-.btn.primary{background:var(--lime);color:#0b1007;border-color:var(--lime)}.btn.full{width:100%;margin-top:12px;padding:13px}
-.ghost{background:transparent}.chip{padding:7px 11px;font-size:12px}.chip.active,.tab.active{background:var(--lime);border-color:var(--lime);color:#10150b}
-.badge{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--panel2);padding:4px 8px;border-radius:999px;font-size:10px;font-weight:900;color:var(--muted)}
-.badge.green{color:var(--green);border-color:#246847}.badge.lime{color:var(--lime);border-color:#526c16}.badge.red{color:var(--red);border-color:#6c3030}
-.notice{border:1px solid #5a501e;background:#252311;color:#e8df9c;padding:11px 13px;border-radius:13px;font-size:12px;margin:10px 0 16px}
-.grid{display:grid;grid-template-columns:1.35fr .85fr;gap:14px}.stack{display:grid;gap:14px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:var(--shadow)}
-.card h2{font-size:17px;margin:0 0 4px}.card h3{font-size:14px;margin:0 0 8px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.row.wrapline{flex-wrap:wrap}
-.hero{padding:23px;background:radial-gradient(circle at 88% 12%,#c6ff1a20,transparent 35%),linear-gradient(130deg,#171f18,#101512);border-radius:22px;border:1px solid #36452b;margin-bottom:14px}
-.hero h1{font-size:clamp(24px,4vw,38px);line-height:1.08;margin:8px 0}.hero p{max-width:650px;color:#aebbb1;margin:8px 0 14px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:16px}.stat{background:#0c120eaa;border:1px solid #34402f;border-radius:13px;padding:11px}.stat b{display:block;font-size:17px}.stat span{font-size:10px;color:var(--muted)}
-.section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:18px 0 10px}
-.token{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.token:last-child{border:0}.coin{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-weight:950;color:#0b1007;background:var(--lime);flex:none}.coin.tv5{background:linear-gradient(135deg,#b7f55a,#4ebd86)}.coin.legacy{background:#b4a2ff}
-.token-main{min-width:0;flex:1}.token-main b{display:block}.token-main small{display:block;color:var(--muted)}.right{text-align:right}.price{color:var(--lime);font-size:12px;font-weight:850}
-.tabs{display:flex;gap:6px;overflow:auto;padding:4px 0 10px}.tab{white-space:nowrap;padding:9px 14px}
-.field{width:100%;background:#0d130f;border:1px solid var(--line);border-radius:12px;padding:12px;color:var(--ink);outline:none}.field:focus{border-color:var(--lime)}label{display:block;font-size:11px;color:var(--muted);font-weight:800;margin:13px 0 6px;text-transform:uppercase;letter-spacing:.6px}
-.kv{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px}.kv:last-child{border:0}.kv span:first-child{color:var(--muted)}
-.steps{display:grid;gap:8px;margin:12px 0}.step{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px;background:#0e1410}.step .num{width:23px;height:23px;flex:none;border-radius:50%;display:grid;place-items:center;background:#293626;color:var(--lime);font-size:11px;font-weight:900}.step b{display:block;font-size:12px}.step small{color:var(--muted);font-size:11px}
-.chat{display:flex;flex-direction:column;gap:9px;max-height:420px;overflow:auto;padding:8px 2px}.bubble{max-width:88%;padding:11px 13px;border-radius:15px;background:var(--panel2);border:1px solid var(--line);white-space:pre-wrap}.bubble.user{align-self:flex-end;background:#d6ff8b;color:#14200a;border-color:#d6ff8b}.bubble.ai{align-self:flex-start}
-.chat-input{display:flex;gap:8px;margin-top:10px}.chat-input input{flex:1;min-width:0}
-nav{position:fixed;z-index:9;bottom:9px;left:50%;transform:translateX(-50%);width:min(720px,calc(100% - 18px));display:grid;grid-template-columns:repeat(6,1fr);padding:7px;background:#131916f5;border:1px solid var(--line);border-radius:19px;box-shadow:var(--shadow);backdrop-filter:blur(15px)}
-nav button{border:0;background:transparent;color:var(--muted);padding:8px 3px;border-radius:12px;font-size:10px;font-weight:850}nav button.active{color:var(--lime);background:#c6ff1a12}
-.view{display:none}.view.active{display:block}
-.modal{position:fixed;inset:0;background:#000a;z-index:20;display:none;align-items:center;justify-content:center;padding:16px}.modal.open{display:flex}.modal-box{width:min(560px,100%);max-height:90vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:var(--shadow)}
-.toast{position:fixed;z-index:30;bottom:92px;left:50%;transform:translateX(-50%);background:var(--ink);color:#101510;padding:10px 15px;border-radius:12px;font-weight:800;display:none}.toast.show{display:block}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pair>div{background:#0c120e;border:1px solid var(--line);border-radius:12px;padding:11px}.pair b{display:block;font-size:15px}.pair small{color:var(--muted)}
-.progress{height:7px;background:#273128;border-radius:9px;overflow:hidden;margin:9px 0}.progress i{display:block;height:100%;width:0;background:var(--lime);transition:width .4s}
-a{color:var(--lime)}.hide{display:none!important}
-@media(max-width:760px){.wrap{padding:12px}.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr 1fr}.hero{padding:18px}.card{padding:15px}nav button{font-size:9px}.right .price{font-size:11px}}
+:root[data-theme="dark"]{--bg:#0a0c0b;--card:#13161a;--card2:#1a1e22;--line:#252a2f;--ink:#f2f5f3;--muted:#8b9590;--accent:#c6ff1a;--accentInk:#0a0c0b;--good:#2bd27a;--bad:#ff6b6b;--glow:rgba(198,255,26,.25)}
+:root[data-theme="light"]{--bg:#f2f5f3;--card:#ffffff;--card2:#f6f9f7;--line:#dbe3de;--ink:#0d1210;--muted:#66716c;--accent:#b5ec00;--accentInk:#0d1210;--good:#14885a;--bad:#c23b3b;--glow:rgba(181,236,0,.35)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:96px}
+.wrap{max-width:960px;margin:0 auto;padding:14px}
+header{display:flex;align-items:center;gap:10px;padding:4px 0 14px}
+header img{width:38px;height:38px;border-radius:10px}
+.brand{font-weight:900;font-size:22px;letter-spacing:.5px}
+.sp{flex:1}
+.pill{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:9px 14px;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.icon-btn{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.icon-btn svg{width:18px;height:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin:12px 0}
+.card h2{margin:0 0 4px;font-size:18px;font-weight:900}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.grid2{display:grid;grid-template-columns:1fr;gap:14px}
+@media(min-width:760px){.grid2{grid-template-columns:1.25fr 1fr}}
+.lbl{font-size:11px;color:var(--muted);font-weight:800;letter-spacing:.5px;margin:14px 0 6px;text-transform:uppercase}
+.field{width:100%;padding:13px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-size:15px;outline:none}
+.field:focus{border-color:var(--accent)}
+textarea.field{min-height:92px;resize:vertical}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;padding:6px 0}
+.btn{width:100%;padding:16px;border-radius:999px;border:0;background:var(--accent);color:var(--accentInk);font-weight:900;font-size:16px;cursor:pointer;box-shadow:0 0 24px var(--glow);margin-top:14px}
+.btn:disabled{opacity:.45;box-shadow:none;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.seg{display:flex;background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:5px;gap:4px}
+.seg button{flex:1;border:0;background:transparent;color:var(--muted);font-weight:800;font-size:14px;padding:10px;border-radius:999px;cursor:pointer}
+.seg button.on{background:var(--accent);color:var(--accentInk);box-shadow:0 0 16px var(--glow)}
+.drop{border:1.5px dashed var(--line);border-radius:20px;background:var(--card2);min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;cursor:pointer;position:relative;overflow:hidden}
+.drop:hover{border-color:var(--accent)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.drop .hint{position:relative;z-index:1;background:var(--card);padding:6px 10px;border-radius:999px;font-size:12px}
+.drop-title{font-weight:800;font-size:15px;margin-top:10px}
+.avatar{width:44px;height:44px;border-radius:50%;flex:0 0 44px;background:var(--accent);color:var(--accentInk);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.avatar.sm{width:36px;height:36px;flex:0 0 36px;font-size:13px}
+.tok-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.tok-row:last-child{border-bottom:0}
+.tok-meta{flex:1;min-width:0}
+.tok-name{font-weight:800}
+.tok-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.tok-amt{font-weight:900;text-align:right;white-space:nowrap}
+.tok-val{font-size:12px;color:var(--muted);text-align:right}
+.chip{display:inline-block;font-size:12px;font-weight:800;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--ink);cursor:pointer;margin:4px 6px 0 0}
+.chip.on{background:var(--accent);color:var(--accentInk);border-color:var(--accent)}
+.hist-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:8px}
+.hist-tabs::-webkit-scrollbar{display:none}
+.hrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.hrow:last-child{border-bottom:0}
+.badge{font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--muted)}
+.badge.good{color:var(--good);border-color:var(--good)}
+.wallet-hero{position:relative;overflow:hidden;background:linear-gradient(135deg,var(--card) 0%,var(--card2) 100%);border:1px solid var(--line);border-radius:24px;padding:22px}
+.wallet-hero::after{content:"";position:absolute;right:-50px;top:-40px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,var(--glow),transparent 70%);pointer-events:none}
+.bal{font-size:34px;font-weight:900;margin-top:6px}
+.actions2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.ai-wrap{display:flex;flex-direction:column;height:calc(100vh - 230px);min-height:420px}
+.chat{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:6px 2px}
+.msg{max-width:82%;padding:12px 15px;border-radius:18px;font-size:15px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.msg.user{align-self:flex-end;background:var(--accent);color:var(--accentInk);border-bottom-right-radius:6px}
+.msg.ai{align-self:flex-start;background:var(--card2);border:1px solid var(--line);border-bottom-left-radius:6px}
+.msg img{display:block;max-width:180px;border-radius:12px;margin-top:8px}
+.composer{display:flex;gap:8px;align-items:center;padding-top:10px;border-top:1px solid var(--line);margin-top:8px}
+.composer .field{border-radius:999px;padding:12px 16px}
+.round{width:46px;height:46px;flex:0 0 46px;border-radius:50%;border:1px solid var(--line);background:var(--card2);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;position:relative}
+.round.primary{background:var(--accent);color:var(--accentInk);border-color:var(--accent);box-shadow:0 0 18px var(--glow)}
+.round svg{width:20px;height:20px}
+.round input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.attach{display:inline-flex;align-items:center;gap:8px;margin-top:8px;padding:6px 10px;border-radius:12px;background:var(--card2);border:1px solid var(--line);font-size:12px}
+.attach img{width:28px;height:28px;border-radius:8px;object-fit:cover}
+.empty{text-align:center;padding:30px 10px}
+.empty .big{font-size:20px;font-weight:900}
+nav.bottom{position:fixed;left:10px;right:10px;bottom:10px;max-width:960px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:26px;display:grid;grid-template-columns:repeat(5,1fr);padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px));z-index:10}
+nav.bottom button{background:none;border:0;color:var(--muted);font-size:11px;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;cursor:pointer}
+nav.bottom button svg{width:22px;height:22px}
+nav.bottom button.on{color:var(--accent)}
+nav.bottom button.on .pip{background:var(--accent)}
+nav.bottom .pip{width:28px;height:3px;border-radius:3px;background:transparent;margin-top:2px}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.show{opacity:1}
+.note{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:22px;max-width:440px;width:calc(100% - 28px);padding:18px;max-height:90vh;overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+.dlg-title{font-weight:900;font-size:18px;margin-bottom:8px}
+.dl{margin:0}.dl dt{color:var(--muted);font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;margin-top:10px}
+.dl dd{margin:2px 0 0;font-size:15px;word-break:break-word}
+.step{padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;word-break:break-all}
+.step.bad{color:var(--bad);font-weight:700}
+.loader{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:60}
+.loader[hidden]{display:none!important}
+.ring{position:relative;width:96px;height:96px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.ring::before{content:"";position:absolute;inset:0;border-radius:50%;border:5px solid rgba(198,255,26,.18);border-top-color:#c6ff1a;animation:spin .9s linear infinite}
+.ring img{width:62px;height:62px;border-radius:50%}
+.loader-text{color:#f2f5f3;font-weight:700;font-size:14px;text-align:center;max-width:280px;padding:0 16px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.success{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:80}
+.success-card{background:var(--card);border:1px solid var(--line);border-radius:26px;padding:26px 22px;width:calc(100% - 40px);max-width:340px;text-align:center;position:relative;overflow:hidden;box-shadow:0 0 40px var(--glow)}
+.success-logo{width:88px;height:88px;border-radius:50%;margin:0 auto 14px;display:block;box-shadow:0 0 0 4px var(--accent),0 0 32px var(--glow);animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+.success-title{font-weight:900;font-size:22px;color:var(--ink)}
+.success-sub{color:var(--muted);font-size:14px;margin:6px 0 10px;word-break:break-word}
+.confetti{position:absolute;width:8px;height:14px;top:-12px;border-radius:2px;opacity:0;animation:fall 1.8s ease-out forwards}
+@keyframes fall{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(420px) rotate(600deg)}}
+@keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+.slides{position:relative;height:176px;border-radius:22px;overflow:hidden;margin-bottom:12px;background:radial-gradient(circle at 88% 18%,rgba(198,255,26,.22),transparent 55%),linear-gradient(135deg,#171b20,#0a0c0b);border:1px solid var(--line);box-shadow:0 0 30px var(--glow)}
+.slide{position:absolute;inset:0;padding:20px 20px 30px;display:flex;align-items:center;justify-content:space-between;gap:12px;opacity:0;transform:translateX(24px);transition:opacity .5s,transform .5s;cursor:pointer}
+.slide.active{opacity:1;transform:none}
+.slide-text{flex:1;min-width:0}
+.slide-kicker{color:var(--accent);font-weight:800;font-size:11px;letter-spacing:.6px;text-transform:uppercase}
+.slide-title{color:var(--ink);font-weight:900;font-size:22px;line-height:1.15;margin:4px 0}
+.slide-sub{color:var(--muted);font-size:13px;line-height:1.4}
+.slide-btn{margin-top:10px;padding:8px 14px;border-radius:999px;border:0;background:var(--accent);color:var(--accentInk);font-weight:800;font-size:13px;cursor:pointer;box-shadow:0 0 16px var(--glow)}
+.slide-logo{width:84px;height:84px;border-radius:22px;flex:0 0 84px;box-shadow:0 0 26px var(--glow)}
+.slide-dots{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:6px}
+.slide-dots span{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.slide-dots span.on{background:var(--accent)}
+.slide{pointer-events:none}
+.slide.active{pointer-events:auto}
+.doc-body{font-size:14px;line-height:1.55;word-break:break-word}
+.doc-body h2{font-size:17px;margin:18px 0 6px}
+.doc-body h3{font-size:15px;margin:14px 0 4px}
+.doc-body h4{font-size:14px;margin:12px 0 4px}
+.doc-body p{margin:6px 0}
+.doc-body ul{margin:6px 0 6px 20px;padding:0}
+.doc-body li{margin:3px 0}
+.doc-body code{background:var(--card2);padding:1px 5px;border-radius:6px;font-size:12px}
+.doc-body pre{background:var(--card2);padding:10px;border-radius:12px;overflow:auto;font-size:12px;white-space:pre-wrap}
+.doc-body a{color:var(--accent)}
+.set-row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;background:none;border:0;border-top:1px solid rgba(128,128,128,.22);padding:14px;text-align:left;color:inherit;cursor:pointer;font:inherit}
+.set-row:first-child{border-top:0}
+</style>
+<style>
+nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !important}
+.slide,.slide *{color:#f2f5f3 !important}
+.slide .kicker,.slide-kicker{color:#c6ff1a !important}
+.slide-btn{background:#c6ff1a !important;color:#0a0c0b !important}
+#t-go:disabled{opacity:1 !important}
 </style>
 </head>
 <body>
+<div id="errbar" hidden onclick="this.hidden=true" style="position:fixed;top:0;left:0;right:0;z-index:50;background:#b23b3b;color:#fff;padding:8px 12px;font-size:12px;line-height:1.4"></div>
 <div class="wrap">
-<header><div class="logo">R</div><div class="brand">REQO</div><span class="badge lime">INTERACTIVE DEMO</span><div class="grow"></div><button class="ghost" id="theme">☼</button><button class="ghost" id="settings-open">Settings</button><button class="btn" id="connect">Connect wallet</button></header>
-<div class="notice"><b>Simulation only.</b> This walkthrough uses sample data and local browser state. It does not connect a wallet, call QoreChain, sign requests, send transactions, or change real balances.</div>
+  <header>
+    <img src="logo.png" alt="Reqo">
+    <div class="brand">REQO</div>
+    <div class="sp"></div>
+    <button class="icon-btn" id="themeBtn" title="Theme" aria-label="Toggle theme"></button>
+    <button class="icon-btn" id="menu-btn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button class="pill" id="connectBtn" style="padding:9px 12px;font-size:13px">Connect</button>
+  </header>
 
-<section class="view active" id="v-dashboard">
- <div class="hero">
-  <div class="eyebrow">QoreChain Diana · Launchpad</div><h1>Launch, trade and manage tokens with Reqo.</h1>
-  <p>Explore the V5 launch path, live-style pool pricing, creator liquidity management and Reqo AI assistance. Every button below plays a safe example.</p>
-  <div class="row wrapline"><button class="btn primary" data-go="creator">Manage $TV5</button><button class="ghost" data-go="ai">Try Reqo AI</button><button class="ghost" data-go="launch">Preview a V5 launch</button></div>
-  <div class="stats"><div class="stat"><b>V5</b><span>Post-quantum launch path</span></div><div class="stat"><b>QOR / token</b><span>Pool-derived display price</span></div><div class="stat"><b>Creator tools</b><span>Liquidity + activity recovery</span></div></div>
- </div>
- <div class="section-head"><div><div class="eyebrow">Dashboard</div><h2 style="margin:2px 0">Tokens on Reqo</h2></div><span class="badge green">Illustrative sample</span></div>
- <div class="card" id="token-list">
-  <div class="token"><div class="coin tv5">TV</div><div class="token-main"><b>$TV5 <span class="badge green">PQC · V5</span></b><small>Test Valley Five · Creator token</small><small class="price">0.00000712 QOR / $TV5</small></div><div class="right"><b>Pool</b><small class="muted">9.4404 WQOR</small><button class="chip" data-go="creator">Manage</button></div></div>
-  <div class="token"><div class="coin legacy">DP</div><div class="token-main"><b>$DIP <span class="badge">Legacy</span></b><small>Dip Panic · Earlier factory</small><small class="price">0.00000180 QOR / $DIP</small></div><div class="right"><b>Pool</b><small class="muted">4.20 WQOR</small><button class="chip" data-go="trade">Trade</button></div></div>
-  <div class="token"><div class="coin">CR</div><div class="token-main"><b>$CROAK <span class="badge green">V5</span></b><small>Frog Coin · Demo token</small><small class="price">0.00001000 QOR / $CROAK</small></div><div class="right"><b>Pool</b><small class="muted">6.00 WQOR</small><button class="chip" data-go="trade">Trade</button></div></div>
- </div>
- <div class="grid" style="margin-top:14px">
-  <div class="card"><div class="eyebrow">Featured creator token</div><h2>$TV5 · Manage your launch</h2><p class="muted small">The V5 token is visible in the creator dashboard because the connected demo account is its creator.</p><div class="kv"><span>Factory</span><b>MemeFactoryV5</b></div><div class="kv"><span>Launch status</span><b style="color:var(--green)">Launched · simulated</b></div><button class="btn primary full" data-go="creator">Open creator dashboard</button></div>
-  <div class="card"><div class="eyebrow">Reqo AI</div><h2>Your Web3 copilot</h2><p class="muted small">Generate ideas, prepare token actions, verify a launch and guide a creator through liquidity top-up.</p><button class="btn full" data-go="ai">Open Reqo AI</button></div>
- </div>
-</section>
+  <!-- LAUNCH -->
+  <section id="view-launch">
+    <div class="grid2">
+      <div class="card">
+        <h2>Launch a token</h2>
+        <div class="muted small">Create a memecoin on QoreChain testnet. You sign each transaction in your wallet.</div>
+        <div class="lbl">Name</div>
+        <input class="field" id="l-name" maxlength="32" placeholder="Frog Coin">
+        <div class="lbl">Ticker</div>
+        <input class="field" id="l-symbol" maxlength="10" placeholder="CROAK" style="text-transform:uppercase">
+        <div class="lbl">Total supply</div>
+        <input class="field" id="l-supply" inputmode="numeric" placeholder="1000000">
+        <div class="lbl">Description</div>
+        <textarea class="field" id="l-desc" maxlength="280" placeholder="What is this coin about?"></textarea>
+        <div class="row small muted"><span id="l-limit">Up to 280 characters</span><span id="l-count">0 / 280</span></div>
+        <button class="btn" id="l-review">Review launch</button>
+        <div class="note">Launching needs 10 QOR for the trading seed, plus gas. Your account must have an open authorisation window.</div>
+      </div>
 
-<section class="view" id="v-launch">
- <div class="section-head"><div><div class="eyebrow">Launch flow</div><h2>Launch a token on V5</h2></div><span class="badge lime">Simulated journey</span></div>
- <div class="grid">
-  <div class="card"><h2>Token details</h2><p class="muted small">Edit the sample request, then run the walkthrough.</p>
-   <label>Token name</label><input class="field" id="launch-name" value="Test Valley Five">
-   <label>Ticker</label><input class="field" id="launch-symbol" value="TV5">
-   <label>Total supply</label><input class="field" id="launch-supply" value="10000000">
-   <label>Description</label><textarea class="field" id="launch-desc" rows="3">A community token launched through Reqo V5 on QoreChain Diana.</textarea>
-   <button class="btn primary full" id="launch-run">Run V5 launch simulation</button>
-  </div>
-  <div class="card"><h2>What the V5 path demonstrates</h2><div class="steps">
-   <div class="step"><span class="num">1</span><div><b>Check creator authorization</b><small>Read registered ML-DSA-87 key status and account readiness.</small></div></div>
-   <div class="step"><span class="num">2</span><div><b>Sign the exact launch request</b><small>QoreX provides the quantum-safe signature for the request fields.</small></div></div>
-   <div class="step"><span class="num">3</span><div><b>Prepare launch seed</b><small>Wrap the 10 QOR seed into WQOR and approve the V5 factory.</small></div></div>
-   <div class="step"><span class="num">4</span><div><b>Create token + pool</b><small>V5 verifies the request, creates the token and pool, and registers the ticker.</small></div></div>
-  </div><div class="notice">In the live app these steps require the supported QoreX wallet and user confirmations. This demo only animates the expected journey.</div></div>
- </div>
- <div class="card" id="launch-result"><div class="row"><h3>Launch walkthrough</h3><span class="badge">Not started</span></div><p class="muted small">Click “Run V5 launch simulation” to see the request and confirmation sequence.</p><div id="launch-log"></div></div>
-</section>
-
-<section class="view" id="v-trade">
- <div class="section-head"><div><div class="eyebrow">Swap interface</div><h2>Trade tokens</h2></div><span class="badge">Simulated quote</span></div>
- <div class="grid">
-  <div class="card"><div class="tabs"><button class="tab active" id="buy-tab">Buy</button><button class="tab" id="sell-tab">Sell</button></div>
-   <label>Token</label><select class="field" id="trade-token"><option value="TV5">$TV5 · Test Valley Five</option><option value="CROAK">$CROAK · Frog Coin</option><option value="DIP">$DIP · Dip Panic (legacy)</option></select>
-   <label id="trade-input-label">You pay (QOR)</label><input class="field" id="trade-amount" type="number" min="0" step="any" placeholder="0.0">
-   <div class="kv"><span>Wallet balance</span><b id="trade-balance">18,112.22 QOR</b></div>
-   <label>You receive (estimate)</label><div class="field" id="trade-output">—</div>
-   <div class="kv"><span>Max slippage</span><div><button class="chip">1%</button><button class="chip active">3%</button><button class="chip">5%</button></div></div>
-   <div class="kv"><span>Pool fee</span><b>0.3%</b></div>
-   <button class="btn primary full" id="trade-run">Enter an amount</button><p class="muted tiny" id="trade-note">Quote is illustrative. No swap or wallet prompt will occur.</p>
-  </div>
-  <div class="card"><h2>Example pool ratio · <span id="pool-symbol">$TV5</span></h2><div class="pair"><div><small>Reference TV5 amount</small><b id="pool-token">1,326,193.39</b><small id="pool-ticker">TV5</small></div><div><small>Reference WQOR amount</small><b id="pool-wqor">9.4404</b><small>wrapped QOR</small></div></div><div class="kv"><span>Spot price</span><b class="price" id="pool-price">0.00000712 QOR / $TV5</b></div><div class="kv"><span>Execution</span><b>Constant-product pool</b></div><div class="notice">These reference amounts reproduce the example exact-ratio pair from a prior test, not verified current pool reserves. Live Reqo reads current reserves. Native QOR trade inputs are wrapped/unwrapped around WQOR. This page is visual only.</div></div>
- </div>
-</section>
-
-<section class="view" id="v-creator">
- <div class="section-head"><div><div class="eyebrow">Creator workspace</div><h2>Creator dashboard</h2><p class="muted small">V5 tokens created by the connected wallet · simulated account</p></div><span class="badge green">Creator verified · demo</span></div>
- <div class="grid">
-  <div class="stack">
-   <div class="card"><div class="row"><div><h2>My tokens</h2><small class="muted">1 V5 token found for this demo creator</small></div><span class="badge lime">V5</span></div><div class="token"><div class="coin tv5">TV</div><div class="token-main"><b>$TV5 · Test Valley Five</b><small>0xC37C…700a1B</small><small class="price">0.00000712 QOR / $TV5</small></div><button class="btn primary" id="select-tv5">Manage</button></div></div>
-   <div class="card"><h2>Token information</h2><div class="kv"><span>Contract address</span><b>0xc553…83A30</b></div><div class="kv"><span>Pool address</span><b>0xd554…9629a</b></div><div class="kv"><span>Factory</span><b>MemeFactoryV5</b></div><div class="kv"><span>Total supply</span><b>10,000,000 TV5</b></div><div class="kv"><span>Launch type</span><b>Post-quantum · V5</b></div></div>
-   <div class="card"><div class="row"><h2>Liquidity status</h2><span class="badge green" id="liq-status">Active pool</span></div><div class="pair"><div><small>Pool TV5</small><b id="creator-pool-token">1,326,193.39</b></div><div><small>Pool WQOR</small><b id="creator-pool-wqor">9.4404</b></div></div><div class="kv"><span>Current price</span><b class="price">0.00000712 QOR / $TV5</b></div><p class="muted tiny">Liquidity top-up adds both assets in the exact current pool ratio. The creator cannot withdraw the seeded liquidity.</p></div>
-  </div>
-  <div class="stack">
-   <div class="card"><div class="eyebrow">Add liquidity</div><h2>Top up your pool</h2><p class="muted small">Enter the WQOR amount. Reqo calculates the proportional TV5 amount from current reserves.</p>
-    <label>WQOR amount</label><input class="field" id="liq-wqor" type="number" min="0" step="any" value="9.440351932449456764">
-    <div class="kv"><span>TV5 required (exact ratio)</span><b id="liq-token-needed">1,326,193.3938 TV5</b></div>
-    <div class="kv"><span>Wallet TV5 balance</span><b id="liq-token-balance">1,021,419.8186 TV5</b></div>
-    <div class="kv"><span>Native QOR balance</span><b>18,112.2241 QOR</b></div>
-    <button class="btn primary full" id="liq-check">Check liquidity amounts</button>
-    <div id="liq-shortfall" class="hide">
-      <div class="notice" id="liq-error">Insufficient TV5 balance for this exact-ratio top-up.</div>
-      <div class="kv"><span>TV5 missing</span><b id="liq-missing" style="color:var(--red)">304,773.5752 TV5</b></div>
-      <button class="btn primary full" id="buy-shortfall">Buy missing $TV5</button>
-      <p class="muted tiny">The shortcut prepares a Buy quote and pre-fills Trade. It does not purchase tokens.</p>
+      <div class="card">
+        <h2>Token image</h2>
+        <div class="muted small">PNG, JPEG or WebP, up to 1 MB.</div>
+        <div class="lbl">Image</div>
+        <label class="drop" id="l-drop">
+          <input type="file" id="l-file" accept="image/png,image/jpeg,image/webp">
+          <span class="hint" id="l-hint">Tap to choose an image</span>
+          <div class="drop-title" id="l-title">Add a token image</div>
+          <div class="muted small" style="margin-top:4px">Shown on the Board and in your wallet</div>
+        </label>
+        <div class="note">Your image is stored with the token and shown across Reqo.</div>
+      </div>
     </div>
-    <div id="liq-ready" class="hide"><div class="notice">Balances are sufficient. The demo can now simulate wrap, approvals and top-up.</div><button class="btn primary full" id="liq-run">Simulate add liquidity</button></div>
-    <div id="liq-progress"></div>
-   </div>
-   <div class="card"><h3>Activity recovery</h3><p class="muted small">The live creator page can recover confirmed LiquidityToppedUp events using a read-only scan. This demo adds a sample event locally.</p><button class="ghost" id="recover">Recover top-up activity</button><div id="recover-result" class="muted tiny" style="margin-top:9px">No recovery run yet.</div></div>
-  </div>
- </div>
-</section>
+  </section>
 
-<section class="view" id="v-ai">
- <div class="section-head"><div><div class="eyebrow">Reqo assistant</div><h2>Reqo AI</h2><p class="muted small">A guided assistant for token launches and trading workflows.</p></div><span class="badge lime">AI flow simulation</span></div>
- <div class="grid">
-  <div class="card"><div class="chat" id="chat"><div class="bubble ai">Hi, I'm Reqo AI. I can help prepare a launch, generate a meme idea, buy or sell a listed token, verify a launch, or guide you through a liquidity top-up.</div><div class="bubble ai">Choose a prompt below to explore a sample workflow. No wallet action will be sent.</div></div>
-   <div class="row wrapline" id="ai-prompts"><button class="chip" data-prompt="idea">Generate a meme idea</button><button class="chip" data-prompt="ticker">Suggest a ticker</button><button class="chip" data-prompt="buy">Buy a token</button><button class="chip" data-prompt="sell">Sell a token</button><button class="chip" data-prompt="verify">Verify a token</button><button class="chip active" data-prompt="topup">Liquidity Top-up</button></div>
-   <div class="chat-input"><input class="field" id="ai-input" placeholder="Ask Reqo AI…"><button class="btn primary" id="ai-send">Send</button></div>
-  </div>
-  <div class="card"><h2>How AI liquidity top-up works</h2><div class="steps"><div class="step"><span class="num">1</span><div><b>Find your listed V5 tokens</b><small>Reqo reads the connected creator's V5 token list.</small></div></div><div class="step"><span class="num">2</span><div><b>Choose the token</b><small>AI asks which listed token you want to top up.</small></div></div><div class="step"><span class="num">3</span><div><b>Calculate exact pair</b><small>Read pool reserves and calculate the proportional pair and wallet shortfall.</small></div></div><div class="step"><span class="num">4</span><div><b>Prepare, never auto-submit</b><small>Open creator panel or prepare a Buy shortcut; the user reviews and signs each real transaction.</small></div></div></div><button class="btn full" data-go="creator">Open $TV5 creator dashboard</button></div>
- </div>
-</section>
+  <!-- DASHBOARD -->
+  <section id="view-dashboard" hidden>
+    <div class="slides" id="slides">
+      <div class="slide active" data-go="ai">
+        <div class="slide-text">
+          <div class="slide-kicker">Reqo AI</div>
+          <div class="slide-title">Your Web3 copilot</div>
+          <div class="slide-sub">Draft a token, check it, or verify a token's post-quantum launch on-chain.</div>
+          <button class="slide-btn">Chat with Reqo AI</button>
+        </div>
+        <img src="logo.png" alt="" class="slide-logo">
+      </div>
+      <div class="slide" data-go="wallet">
+        <div class="slide-text">
+          <div class="slide-kicker">Wallet</div>
+          <div class="slide-title">Send &amp; receive</div>
+          <div class="slide-sub">Send and receive QOR and Reqo tokens on QoreChain Diana testnet.</div>
+          <button class="slide-btn">Open wallet</button>
+        </div>
+        <img src="logo.png" alt="" class="slide-logo">
+      </div>
+      <div class="slide" data-go="launch">
+        <div class="slide-text">
+          <div class="slide-kicker">Launch</div>
+          <div class="slide-title">Create a token</div>
+          <div class="slide-sub">Each launch is signed with your quantum-safe key in QoreX.</div>
+          <button class="slide-btn">Launch a token</button>
+        </div>
+        <img src="logo.png" alt="" class="slide-logo">
+      </div>
+      <div class="slide-dots"><span class="on"></span><span></span><span></span></div>
+    </div>
+    <div class="seg" id="dash-tabs" style="margin:12px 0"><button class="on" data-dtab="tokens">Tokens</button><button data-dtab="launches">Launches</button><button data-dtab="activity">Activity</button></div>
+    <div class="card" style="padding:14px">
+      <div class="row" style="margin-bottom:6px"><h2 style="margin:0"><span id="d-title">Tokens on Reqo</span> <span id="d-count" class="muted small"></span></h2><button class="chip" id="d-refresh" style="margin:0">Refresh</button></div>
+      <div id="d-progress-wrap" hidden><div class="lbl">In progress</div><div id="d-progress"></div></div>
+      <div id="d-list" class="muted">Loading tokens...</div>
+    </div>
+    <div class="card" id="d-notice" style="padding:14px;display:flex;gap:10px;align-items:center;cursor:pointer">
+      <div class="muted small" style="flex:1">Prices are not available yet. Balances and tokens are read live from QoreChain Diana testnet.</div>
+      <span style="font-size:18px">&rarr;</span>
+    </div>
+  </section>
 
-<section class="view" id="v-wallet">
- <div class="section-head"><div><div class="eyebrow">Wallet</div><h2>Assets & activity</h2></div><span class="badge">Sample wallet</span></div>
- <div class="grid"><div class="card"><div class="eyebrow">Total balance</div><h1 style="font-size:32px;margin:5px 0">18,112.22 QOR</h1><small class="muted">0xC37C…700a1B · demo-only address</small><div class="row" style="margin-top:14px"><button class="btn primary" id="send-demo">Send</button><button class="ghost" id="receive-demo">Receive</button></div></div><div class="card"><h2>Token balances</h2><div class="kv"><span>QOR</span><b>18,112.2241</b></div><div class="kv"><span>WQOR</span><b>0.0000</b></div><div class="kv"><span>TV5</span><b id="wallet-tv5">1,021,419.8186</b></div><div class="kv"><span>CROAK</span><b>25,000.0000</b></div></div></div>
- <div class="card" style="margin-top:14px"><h2>Recent activity</h2><div id="activity-list"><div class="kv"><span>V5 launch · $TV5</span><b class="muted">Confirmed · sample</b></div><div class="kv"><span>Buy · $CROAK</span><b class="muted">Confirmed · sample</b></div></div></div>
-</section>
+  <!-- TRADE -->
+  <section id="view-trade" hidden>
+    <div class="grid2">
+      <div class="card">
+        <h2>Trade</h2>
+        <div class="muted small">Buy or sell tokens from their pool.</div>
+        <div class="seg" style="margin-top:14px"><button class="on" id="t-buy">Buy</button><button id="t-sell">Sell</button></div>
+        <div class="lbl">Token</div>
+        <select class="field" id="t-token"><option>Loading tokens...</option></select>
+        <div class="lbl" id="t-from-lbl">You pay (QOR)</div>
+        <div class="row"><input class="field" id="t-amount" inputmode="decimal" placeholder="0.0"><button class="chip" id="t-max">Max</button></div>
+        <div class="small muted" style="margin-top:6px">Balance: <span id="t-bal">-</span></div>
+        <div class="lbl" id="t-recv-lbl">You receive (estimate)</div>
+        <div class="field" id="t-out" style="display:flex;align-items:center;min-height:50px">0.0</div>
+        <div class="small muted" id="t-min" style="margin-top:6px"></div>
+        <div class="lbl">Max slippage</div>
+        <div class="seg"><button id="s-1">1%</button><button class="on" id="s-3">3%</button><button id="s-5">5%</button></div>
+        <button class="btn" id="t-go">Enter an amount</button>
+        <div class="small" id="t-status" style="margin-top:10px;word-break:break-all"></div>
+        <div class="note">Trades cost a 0.3% fee, which stays in the pool. You sign the permit and the trade in your wallet.</div>
+      </div>
 
-<section class="view" id="v-settings">
- <div class="section-head"><div><div class="eyebrow">Control center</div><h2>Settings</h2></div><span class="badge green">Diana · simulated</span></div>
- <div class="card"><h3>Network & wallet</h3><div class="kv"><span>Wallet provider</span><b>QoreX (sample)</b></div><div class="kv"><span>Account</span><b>0xC37C…700a1B</b></div><div class="kv"><span>Network</span><b>QoreChain Diana · 9800</b></div><div class="kv"><span>Authorization</span><b style="color:var(--green)">Registered · demo state</b></div></div>
- <div class="card" style="margin-top:14px"><h3>Transparency</h3><div class="kv"><span>Factory</span><b>MemeFactoryV5</b></div><div class="kv"><span>Signature scheme</span><b>ML-DSA-87</b></div><div class="kv"><span>On-chain check</span><b>pqcKeyStatus + pqcVerify</b></div><div class="kv"><span>Demo mode</span><b style="color:var(--lime)">No RPC / no signing</b></div></div>
-</section>
+      <div class="card">
+        <h2>Pool</h2>
+        <div style="display:flex;align-items:center;gap:12px;margin-top:8px"><div class="avatar" id="p-logo">?</div><div id="p-title" style="font-weight:800">Choose a token</div></div>
+        <div class="row" style="margin-top:12px"><span class="muted">Price</span><b id="p-price">-</b></div>
+        <div class="row"><span class="muted">Pool tokens</span><b id="p-tok">-</b></div>
+        <div class="row"><span class="muted">Pool WQOR</span><b id="p-wq">-</b></div>
+        <div class="row"><span class="muted">Your balance</span><b id="p-bal">-</b></div>
+        <div class="note">Liquidity is supplied at launch and cannot be withdrawn.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- WALLET -->
+  <section id="view-wallet" hidden>
+    <div class="wallet-hero">
+      <div class="muted small">Total balance</div>
+      <div class="bal" id="w-total">0.00 QOR</div>
+      <div class="muted small" id="w-addr">Connect your wallet to see your balances</div>
+      <div class="muted small" id="w-reg" style="margin-top:4px"></div>
+      <div class="actions2">
+        <button class="btn" style="margin:0" id="w-send">Send</button>
+        <button class="btn ghost" style="margin:0" id="w-recv">Receive</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:6px"><h2 style="margin:0">Your tokens</h2><span class="muted small" id="w-count">Connect a wallet</span></div>
+      <div id="w-tokens"></div>
+                                  </div>
+
+    <div class="card">
+      <h2>Activity</h2>
+      <div id="act-list" class="muted" style="margin-top:6px">Transactions you make in Reqo appear here.</div>
+      <div class="hist-tabs" style="margin-top:10px" id="act-filters"><button class="chip on" data-f="all">All</button><button class="chip" data-f="sent">Sent</button><button class="chip" data-f="trades">Trades</button><button class="chip" data-f="launch">Launches</button></div>
+                            </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="view-settings" hidden>
+    <div class="row" style="margin:6px 0 12px"><div><h2 style="margin:0">Settings</h2><div class="muted small">Reqo control center</div></div><span class="badge good">Diana</span></div>
+
+    <div class="lbl">Network &amp; wallet</div>
+    <div class="card" style="padding:14px">
+      <div class="row"><div><div class="tok-name">QoreX wallet</div><div class="tok-sub" id="set-wallet">Not connected</div></div><span class="muted small" id="set-wallet-action">Connect in header</span></div>
+    </div>
+
+    <div class="lbl">Preferences</div>
+    <div class="card" style="padding:0">
+      <button class="set-row" id="set-theme"><div><div class="tok-name">Appearance</div><div class="tok-sub">Interface theme</div></div><span id="set-theme-val" class="muted small"></span></button>
+      <button class="set-row" id="set-auth"><div><div class="tok-name">Authorization</div><div class="tok-sub">QoreX account status</div></div><span id="set-auth-val" class="muted small">Tap to check</span></button>
+    </div>
+
+    <div class="lbl">Resources &amp; transparency</div>
+    <div class="card" style="padding:0">
+      <button class="set-row" data-doc="README"><div><div class="tok-name">Project documentation</div><div class="tok-sub">README · GitHub</div></div><span>↗</span></button>
+      <button class="set-row" data-doc="QCAI stage 1 audit"><div><div class="tok-name">Security &amp; audits</div><div class="tok-sub">QCAI stage 1 · Security review</div></div><span>↗</span></button>
+      <button class="set-row" data-doc="Progress log"><div><div class="tok-name">Development log</div><div class="tok-sub">Progress log · Test vector sources</div></div><span>↗</span></button>
+    </div>
+
+    <div id="doc-list" hidden></div>
+    <div class="card" id="doc-card" hidden>
+      <div class="row"><h2 id="doc-title" style="margin:0;font-size:17px"></h2><button class="chip" id="doc-close" style="margin:0">Close</button></div>
+      <div class="small muted" id="doc-source" style="margin:6px 0 12px;word-break:break-all"></div>
+      <div id="doc-body" class="doc-body"></div>
+    </div>
+  </section>
+
+  <!-- REQO AI -->
+  <section id="view-ai" hidden>
+    <div class="card" style="padding:16px">
+      <div class="row" style="margin:0 0 10px">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div class="avatar" style="background:#0a0c0b"><img src="logo.png" alt="Reqo AI"></div>
+          <div><div style="font-weight:900">Reqo AI</div><div class="muted small">Helps you create a token</div></div>
+        </div>
+        <span class="badge">Preview</span>
+      </div>
+      <div class="ai-wrap">
+        <div class="chat" id="chat">
+          <div class="msg ai">Hi, I'm Reqo AI. Tell me about the coin you want to create, or attach an image and I'll help you set it up.</div>
+          <div class="msg ai">Try: "A frog coin called Croak with 1 million supply, for people who love ponds."</div>
+        </div>
+        <div>
+          <div id="ai-chips"><button class="chip">Generate a meme idea</button><button class="chip">Suggest a ticker</button><button class="chip">Write a description</button><button class="chip">Buy a token</button><button class="chip">Sell a token</button><button class="chip" data-fill="verify 0x">Verify a token</button></div>
+          <div class="attach" id="ai-attach" hidden><img id="ai-thumb" alt=""><span id="ai-attach-name"></span><button class="chip" id="ai-remove" style="margin:0">Remove</button></div>
+          <div class="composer">
+            <label class="round" title="Attach an image">
+              <input type="file" id="ai-file" accept="image/png,image/jpeg,image/webp">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>
+            </label>
+            <input class="field" id="ai-input" placeholder="Message Reqo AI">
+            <button class="round primary" id="ai-send" title="Send">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 </div>
 
-<nav>
- <button class="active" data-view="dashboard">▦<br>Dashboard</button><button data-view="launch">↗<br>Launch</button><button data-view="trade">⇄<br>Trade</button><button data-view="creator">◈<br>Creator</button><button data-view="ai">✧<br>Reqo AI</button><button data-view="wallet">▣<br>Wallet</button>
+<nav class="bottom">
+  <button data-view="dashboard" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Dashboard<span class="pip"></span></button>
+  <button data-view="launch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c3 2 5 6 5 10v3l-2 2h-6l-2-2v-3c0-4 2-8 5-10z"/><circle cx="12" cy="10" r="2"/><path d="M8 17l-3 3M16 17l3 3"/></svg>Launch<span class="pip"></span></button>
+  <button data-view="trade"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4l-4 4 4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>Trade<span class="pip"></span></button>
+  <button data-view="wallet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14.5h2"/></svg>Wallet<span class="pip"></span></button>
+  <button data-view="ai"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 4.6L18 9.5l-4.2 1.9L12 16l-1.8-4.6L6 9.5l4.2-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>Reqo AI<span class="pip"></span></button>
 </nav>
-<div class="modal" id="modal"><div class="modal-box"><div class="row"><h2 id="modal-title">Simulation</h2><button class="ghost" id="modal-close">Close</button></div><div id="modal-body"></div></div></div>
+<dialog id="dlg-launch">
+  <div class="dlg-title">Review your launch</div>
+  <dl class="dl" id="dlg-fields"></dl>
+  <div class="small muted" id="dlg-ready" style="margin-top:10px"></div>
+  <div id="dlg-check" style="margin-top:8px"></div>
+  <div id="dlg-steps" style="margin-top:8px"></div>
+  <div class="small" id="dlg-result" style="margin-top:8px;word-break:break-all"></div>
+  <label class="small" id="dlg-noimg-wrap" hidden style="display:block;margin-top:8px"><input type="checkbox" id="dlg-noimg"> I understand this token launches without a picture</label>
+  <button class="btn" id="dlg-sign">Sign and create</button>
+  <button class="btn ghost" id="dlg-close">Close</button>
+  <div class="note">Three transactions, each confirmed in your wallet: wrap 10 QOR into WQOR, approve the factory for 10 WQOR, then create the token.</div>
+</dialog>
+<dialog id="dlg-send">
+  <div class="dlg-title">Send</div>
+  <div class="lbl">Asset</div><select class="field" id="snd-asset"></select>
+  <div class="lbl">To</div><input class="field" id="snd-to" placeholder="0x recipient address">
+  <div class="lbl">Amount</div><input class="field" id="snd-amt" inputmode="decimal" placeholder="0.0">
+  <div class="small" id="snd-status" style="margin-top:10px;word-break:break-all"></div>
+  <button class="btn" id="snd-go">Send</button>
+  <button class="btn ghost" id="snd-close">Close</button>
+  <div class="note">Direct sends need an open authorisation window on your account. Reqo checks it first.</div>
+</dialog>
+<dialog id="dlg-wallet">
+  <div class="dlg-title">Choose a wallet</div>
+  <div class="small muted">Pick the wallet that holds the account you want to use. Reqo shows the qor1 address it connects to.</div>
+  <div id="wallet-list"></div>
+  <button class="btn ghost" id="dlg-wallet-close" style="margin-top:12px">Cancel</button>
+</dialog>
+<div class="loader" id="loader" hidden>
+  <div class="ring"><img src="logo.png" alt=""></div>
+  <div class="loader-text" id="loader-text">Working...</div>
+</div>
 <div class="toast" id="toast"></div>
+
 <script>
-(()=>{
- const $=id=>document.getElementById(id);
- const state={view:"dashboard",side:"buy",tv5:1021419.818576519149563287,poolToken:1326193.393807826950145571,poolWqor:9.440351932449456764,connected:false,topupReady:false,buyForShortfall:false};
- const fmt=(n,d=4)=>Number(n).toLocaleString("en-US",{maximumFractionDigits:d,minimumFractionDigits:Math.min(2,d)});
- const price=()=>state.poolWqor/state.poolToken;
- function toast(s){$("toast").textContent=s;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2200)}
- function show(view){state.view=view;document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id==="v-"+view));document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x.dataset.view===view));window.scrollTo({top:0,behavior:"smooth"})}
- document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.go)));
- document.querySelectorAll("nav [data-view]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.view)));$("settings-open").onclick=()=>show("settings");
- $("connect").onclick=()=>{state.connected=!state.connected;$("connect").textContent=state.connected?"0xC37C…700a1B":"Connect wallet";toast(state.connected?"Demo wallet connected":"Demo wallet disconnected")};
- $("theme").onclick=()=>{const light=document.documentElement.dataset.theme!=="light";document.documentElement.dataset.theme=light?"light":"dark";if(light){document.documentElement.style.setProperty("--bg","#f2f6f3");document.documentElement.style.setProperty("--panel","#fff");document.documentElement.style.setProperty("--panel2","#f1f5f2");document.documentElement.style.setProperty("--line","#dce5de");document.documentElement.style.setProperty("--ink","#101712");document.documentElement.style.setProperty("--muted","#65736a")}else{["--bg","--panel","--panel2","--line","--ink","--muted"].forEach((k,i)=>document.documentElement.style.removeProperty(k))}};
- function openModal(title,body){$("modal-title").textContent=title;$("modal-body").innerHTML=body;$("modal").classList.add("open")}
- $("modal-close").onclick=()=>$("modal").classList.remove("open");$("modal").onclick=e=>{if(e.target===$("modal"))$("modal").classList.remove("open")};
- // V5 launch simulation: every step is explicitly a visual sample.
- $("launch-run").onclick=()=>{
-  const name=$("launch-name").value.trim()||"Sample Token",sym=($("launch-symbol").value.trim()||"SAMPLE").toUpperCase(),supply=$("launch-supply").value.trim()||"1000000";
-  const log=$("launch-log");log.innerHTML="";const steps=["Validate token details and V5 ticker availability","Read creator ML-DSA-87 key status (pqcKeyStatus)","Request QoreX signature for the exact V5 launch payload","Wrap 10 QOR into WQOR and approve the V5 factory","Create token + PoolV5 and register ticker"];
-  let i=0;function next(){if(i>=steps.length){log.insertAdjacentHTML("beforeend",'<div class="notice"><b>Simulation complete:</b> $'+sym+' appears in the Dashboard and Creator workspace. This is a mock result, not a chain transaction.</div>');return}
-   const row=document.createElement("div");row.className="kv";row.innerHTML="<span>"+(i+1)+". "+steps[i]+"</span><b style='color:var(--green)'>✓ simulated</b>";log.append(row);i++;setTimeout(next,360)}
-  $("launch-result").querySelector(".badge").textContent="Running";$("launch-result").querySelector(".badge").className="badge lime";
-  log.insertAdjacentHTML("afterbegin",'<p class="muted tiny">Request preview: '+name+' · $'+sym+' · '+fmt(supply,0)+' supply · V5</p>');next();setTimeout(()=>{$("launch-result").querySelector(".badge").textContent="Simulation complete";$("launch-result").querySelector(".badge").className="badge green"},2100);
- };
- // Trade quote uses a simple constant-product example; no transaction code exists here.
- function tradeQuote(){const t=$("trade-token").value,amt=Number($("trade-amount").value||0);const reserves={TV5:[state.poolToken,state.poolWqor],CROAK:[500000,5],DIP:[9000000,16.2]};const [T,R]=reserves[t];$("trade-balance").textContent=state.side==="buy"?"18,112.22 QOR":"25,000 "+t; if(!amt){$("trade-output").textContent="—";$("trade-run").textContent="Enter an amount";return}let out;if(state.side==="buy"){const x=amt*.997;out=T*x/(R+x)}else{const x=amt*.997;out=R*x/(T+x)}$("trade-output").textContent=state.side==="buy"?fmt(out,4)+" $"+t:fmt(out,6)+" QOR";$("trade-run").textContent=(state.side==="buy"?"Preview Buy $":"Preview Sell $")+t}
- $("buy-tab").onclick=()=>{state.side="buy";$("buy-tab").classList.add("active");$("sell-tab").classList.remove("active");$("trade-input-label").textContent="You pay (QOR)";$("trade-amount").value="";tradeQuote()};
- $("sell-tab").onclick=()=>{state.side="sell";$("sell-tab").classList.add("active");$("buy-tab").classList.remove("active");$("trade-input-label").textContent="You pay ($"+$("trade-token").value+")";$("trade-amount").value="";tradeQuote()};
- $("trade-amount").oninput=tradeQuote;$("trade-token").onchange=()=>{if(state.side==="sell")$("trade-input-label").textContent="You pay ($"+$("trade-token").value+")";tradeQuote()};
- $("trade-run").onclick=()=>{if(!Number($("trade-amount").value)){toast("Enter an amount first");return}openModal("Trade preview · simulation",'<div class="notice">No swap will be submitted.</div><p>Side: <b>'+state.side.toUpperCase()+'</b></p><p>Token: <b>$'+$("trade-token").value+'</b></p><p>Estimated output: <b>'+$("trade-output").textContent+'</b></p><p class="muted small">In the live app, the user reviews the quote, slippage and wallet balance before signing.</p>'+(state.buyForShortfall?'<button class="btn primary full" id="simulate-buy-confirm">Simulate Buy completion</button>':''));if(state.buyForShortfall){$("simulate-buy-confirm").onclick=()=>{const needed=updateLiquidity().short;state.tv5+=needed+needed*.02;state.buyForShortfall=false;$("modal").classList.remove("open");$("wallet-tv5").textContent=fmt(state.tv5,4);updateLiquidity();show("creator");toast("Demo Buy complete — no transaction sent")}}};
- // Creator liquidity exact-ratio scenario.
- function updateLiquidity(){const w=Number($("liq-wqor").value||0),ratio=state.poolToken/state.poolWqor,need=w*ratio,short=Math.max(0,need-state.tv5);$("liq-token-needed").textContent=fmt(need,4)+" TV5";$("liq-token-balance").textContent=fmt(state.tv5,4)+" TV5";$("liq-shortfall").classList.toggle("hide",short<=0||w<=0);$("liq-ready").classList.toggle("hide",short>0||w<=0);$("liq-missing").textContent=fmt(short,4)+" TV5";$("liq-error").textContent="Insufficient TV5 balance. Need "+fmt(need,4)+" TV5; wallet holds "+fmt(state.tv5,4)+" TV5.";state.topupReady=short<=0&&w>0;return {w,need,short}}
- $("liq-wqor").oninput=updateLiquidity;$("liq-check").onclick=()=>{const x=updateLiquidity();toast(x.w>0?"Exact-ratio pair recalculated":"Enter a positive WQOR amount")};
- $("buy-shortfall").onclick=()=>{const x=updateLiquidity();const qor=Math.max(.01,x.short*price()*1.05);state.buyForShortfall=true;$("trade-token").value="TV5";$("trade-amount").value=qor.toFixed(6);state.side="buy";$("buy-tab").classList.add("active");$("sell-tab").classList.remove("active");$("trade-input-label").textContent="You pay (QOR)";tradeQuote();show("trade");$("trade-note").textContent="Prefilled from the $TV5 creator shortfall. 5% quote cushion included. Review the live quote before any real signing.";toast("Buy input prepared — no purchase made")};
- $("trade-run").addEventListener("click",()=>{});
- $("liq-run").onclick=()=>{const x=updateLiquidity();const p=$("liq-progress");p.innerHTML='<div class="steps"><div class="step"><span class="num">1</span><div><b>Wrap missing native QOR if needed</b><small>Wallet confirmation · simulated</small></div></div><div class="step"><span class="num">2</span><div><b>Check token and WQOR allowances</b><small>Approve only if allowance is insufficient · simulated</small></div></div><div class="step"><span class="num">3</span><div><b>Refresh pool reserves</b><small>Confirm the exact ratio has not changed · simulated</small></div></div><div class="step"><span class="num">4</span><div><b>Call PoolV5 topUp</b><small>'+fmt(x.need,3)+' TV5 + '+fmt(x.w,5)+' WQOR · simulated</small></div></div></div><div class="notice"><b>Liquidity added · simulated.</b> No wallet prompt or transaction occurred.</div>';
-  state.poolToken+=x.need;state.poolWqor+=x.w;state.tv5-=x.need;$("creator-pool-token").textContent=fmt(state.poolToken,4);$("creator-pool-wqor").textContent=fmt(state.poolWqor,5);$("wallet-tv5").textContent=fmt(state.tv5,4);$("liq-status").textContent="Topped up · demo";$("liq-status").className="badge green";$("recover-result").textContent="A simulated LiquidityToppedUp event is now available to recover.";toast("Liquidity top-up simulated")
- };
- $("recover").onclick=()=>{$("recover-result").innerHTML='<span style="color:var(--green)">✓ 1 confirmed sample event recovered</span><br>LiquidityToppedUp · $TV5 · '+new Date().toLocaleTimeString()+' · read-only simulation';toast("Sample activity recovered")};
- $("select-tv5").onclick=()=>{show("creator");toast("$TV5 selected")};
- // AI guided prompt flows.
- function bubble(who,txt){const b=document.createElement("div");b.className="bubble "+who;b.textContent=txt;$("chat").append(b);$("chat").scrollTop=$("chat").scrollHeight}
- function runAI(kind){if(kind==="topup"){bubble("user","Liquidity Top-up");bubble("ai","I found one V5 token created by this demo wallet:\n1. $TV5 — Test Valley Five\n\nWhich token should we prepare liquidity for?");setTimeout(()=>bubble("user","1"),250);setTimeout(()=>bubble("ai","$TV5 selected. I checked the sample pool ratio and wallet balances.\n\nRequired pair: 1,326,193.3938 TV5 + 9.4403519 WQOR\nWallet balance: 1,021,419.8186 TV5\nShortfall: 304,773.5752 TV5\n\nYou can open the creator panel or prepare a Buy for the missing TV5. I will not submit a transaction."),650);setTimeout(()=>{const b=document.createElement("div");b.className="row wrapline";b.innerHTML='<button class="chip active" id="ai-open-creator">Open creator panel</button><button class="chip" id="ai-buy-missing">Prepare Buy</button>';$("chat").append(b);$("ai-open-creator").onclick=()=>show("creator");$("ai-buy-missing").onclick=()=>$("buy-shortfall").click()},700)}
- else{const map={idea:["Generate a meme idea","Idea: Valley Frog — a light-hearted community token themed around finding hidden gems."],ticker:["Suggest a ticker","Suggested ticker: $VLY. It is short, readable and should be checked for availability before launch."],buy:["Buy a token","Tell me the token and amount. I can prepare a Buy quote for a listed pool; you review before signing."],sell:["Sell a token","Choose a listed token and amount. I can estimate the QOR output and show slippage before signing."],verify:["Verify a token","Paste a contract address. Reqo can inspect the V5 launch record and post-quantum authorization status."]};bubble("user",map[kind][0]);setTimeout(()=>bubble("ai",map[kind][1]+"\n\nDemo response only."),300)}}
- document.querySelectorAll("[data-prompt]").forEach(b=>b.onclick=()=>runAI(b.dataset.prompt));
- $("ai-send").onclick=()=>{const v=$("ai-input").value.trim();if(!v)return;$("ai-input").value="";bubble("user",v);if(/liquidity|top.?up/i.test(v))runAI("topup");else setTimeout(()=>bubble("ai","This is a walkthrough simulation. Choose one of the prompt suggestions to explore a guided Reqo flow."),250)};
- $("ai-input").addEventListener("keydown",e=>{if(e.key==="Enter")$("ai-send").click()});
- $("send-demo").onclick=()=>openModal("Send · simulation",'<label>Recipient address</label><input class="field" placeholder="0x recipient address"><label>Amount</label><input class="field" value="1.00"><div class="notice">This send form is a visual example. No address is validated and no transfer is sent.</div>');
- $("receive-demo").onclick=()=>openModal("Receive · simulation",'<div class="notice">Demo receive address</div><p><b>0xC37C97Fd878DF9Ce4C5a6a2dA9D33C8Ed6700a1B</b></p><p class="muted small">Sample address only. Do not send assets to it.</p>');
- $("liq-wqor").value="9.440351932449456764";updateLiquidity();
- // Mark the demo account as connected locally, without a provider.
- $("connect").textContent="Demo wallet · 0xC37C…700a1B";state.connected=true;
+/* PURE SIMULATION for the walkthrough. No network, no wallet, no chain library.
+   All state lives in memory. Every value shown is demo data. */
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const ACCOUNT = "0x421d780796E900f415fEAe2D12169dfdC6Cf31FA";
+  const QOR1 = "qor1ggwhspukayq0g9074ck3y95alhrv7v06mk8pjt";
+  const PRICE = 0.0012; // demo price in QOR per token
+  const short = (a) => a.slice(0, 6) + "…" + a.slice(-4);
+  const fmt = (n, d = 2) => Number(n).toLocaleString(undefined, { maximumFractionDigits: d });
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const hex = (n) => Array.from({ length: n }, () => "0123456789abcdef"[Math.random() * 16 | 0]).join("");
+  const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+
+  // ---- demo data ----
+  const S = {
+    connected: false,
+    qor: 42.18,
+    holdings: { WQOR: 3.5, RELAY: 1200000, SHELTER: 250000, DIP: 52000, PATCH: 8000 },
+    tokens: [
+      { sym: "RELAY", name: "Mesh Relay", desc: "Off-grid mesh messaging for field teams.", pqc: true, creator: ACCOUNT, addr: "0x5A55ee69668Fda9A27566810366d1397d035b9dd", supply: 1000000000, color: "#2b6cb0", pool: 900000000, poolW: 9 },
+      { sym: "SHELTER", name: "Shelter", desc: "Emergency supplies, mapped and ready.", pqc: true, creator: "0x9C55a1d0a7b4E3c2F8e1D9A6b5c4E3f2A1B07BCd", addr: "0x9C55a1d0a7b4E3c2F8e1D9A6b5c4E3f2A1B07BCd", supply: 500000000, color: "#8a5a2b", pool: 240000000, poolW: 9 },
+      { sym: "REUSE", name: "REUSE", desc: "Rewards for repairing and reusing goods.", pqc: true, creator: "0xc2Fb0e4a9d1b7C6e5F3a2B1c0D9e8F7a6B5cC9C2", addr: "0xc2Fb0e4a9d1b7C6e5F3a2B1c0D9e8F7a6B5cC9C2", supply: 200000000, color: "#1f7a6d", pool: 180000000, poolW: 9 },
+      { sym: "PATCH", name: "Patch", desc: "Repair toolkit for the community. Each patch is logged.", pqc: true, creator: "0xBfFA3c2d1E0f9A8b7C6d5E4f3A2b1C0d9e8f0c8D", addr: "0xBfFA3c2d1E0f9A8b7C6d5E4f3A2b1C0d9e8f0c8D", supply: 100000000, color: "#3b4450", pool: 92000000, poolW: 9 },
+      { sym: "DIP", name: "Dip Panic", desc: "A meme about buying the dip. Legacy launch.", pqc: false, creator: "0x8C5C1d2e3F4a5B6c7D8e9F0a1B2c3D4e5F6a7Fc0", addr: "0x8C5C1d2e3F4a5B6c7D8e9F0a1B2c3D4e5F6a7Fc0", supply: 10000000, color: "#c0392b", pool: 9500000, poolW: 9 },
+      { sym: "KELP", name: "Kelp", desc: "A slow-growing coin for patient builders.", pqc: true, creator: ACCOUNT, addr: "0x3f9a1c0e7b2D4a6F8c1E3b5D7a9C0e2F4b6D8c21", supply: 1000000, color: "#4f8a2b", pool: 900000, poolW: 9 },
+      { sym: "DISDOG", name: "Distraction", desc: "Distraction-free meme coin for focus-minded traders.", pqc: true, creator: "0x7004aB1c2D3e4F5a6B7c8D9e0F1a2B3c4D5eDE1A", addr: "0x7004aB1c2D3e4F5a6B7c8D9e0F1a2B3c4D5eDE1A", supply: 300000000, color: "#6d28d9", pool: 270000000, poolW: 9 }
+    ],
+    activity: [
+      { title: "Bought $RELAY", detail: "0.5 QOR → 416,666 $RELAY", when: "Nov 26, 6:42 PM" },
+      { title: "Reqo AI · verified $RELAY", detail: "PQC launch · creator key registered", when: "Nov 26, 6:40 PM", ai: true },
+      { title: "Launched $KELP", detail: "1,000,000,000 supply · Kelp", when: "Nov 26, 5:15 PM" },
+      { title: "Sold $SHELTER", detail: "50,000 $SHELTER → 0.60 QOR", when: "Nov 25, 9:03 PM" },
+      { title: "Reqo AI · drafted a token idea", detail: "Lantern: a glowing coin for night walkers", when: "Nov 25, 8:58 PM", ai: true },
+      { title: "Sent QOR", detail: "2.00 QOR to 0x9C55…7BCd", when: "Nov 25, 2:11 PM" }
+    ],
+    actFilter: "all",
+    dashTab: "tokens", side: "buy", slide: 0
+  };
+  const mine = (t) => t.creator === ACCOUNT;
+  const qorUnits = (t) => (t.sym === "WQOR" ? 1 : PRICE);
+  const poolOf = (sym) => S.tokens.find((t) => t.sym === sym);
+  const quote = (t, side, amt) => {
+    if (side === "buy") return amt * 0.997 / PRICE;
+    return amt * PRICE * 0.997;
+  };
+  const oldQuote = (t, side, amt) => {
+    // constant-product quote with the same 0.3% fee shape as the pool
+    const R = t.poolW, T = t.pool;
+    if (side === "buy") { const x = amt * 0.997; return (x * T) / (R + x); }
+    const x = amt * 0.997; return (x * R) / (T + x);
+  };
+
+  document.documentElement.dataset.theme = "dark";
+
+  // ---- navigation ----
+  function show(view) {
+    document.querySelectorAll("section[id^='view-']").forEach((s) => { s.hidden = s.id !== "view-" + view; });
+    document.querySelectorAll("nav button[data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === view));
+    if (view === "dashboard") renderDash();
+    if (view === "wallet") renderWallet();
+    if (view === "trade") renderTrade();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  window.show = show;
+  document.querySelectorAll("nav button[data-view]").forEach((b) => b.onclick = () => show(b.dataset.view));
+  $("menu-btn").onclick = () => show("settings");
+
+  // ---- theme and connect (simulated) ----
+  $("themeBtn").onclick = () => { document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; };
+  $("connectBtn").onclick = () => {
+    S.connected = !S.connected;
+    $("connectBtn").textContent = S.connected ? short(ACCOUNT) : "Connect";
+    $("w-addr").textContent = S.connected ? ACCOUNT : "Connect to see your balances";
+    $("w-reg").textContent = S.connected ? "Quantum-safe key registered" : "";
+    renderDash(); renderWallet(); renderTrade();
+    toast(S.connected ? "Connected (simulated)" : "Disconnected");
+  };
+
+  // ---- toast ----
+  let toastTimer = null;
+  function toast(text) {
+    let t = $("toast");
+    t.textContent = text; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+
+  // ---- loader and success (UI only) ----
+  function showLoader(text) {
+    const dlg = document.querySelector("dialog[open]");
+    const ld = $("loader");
+    (dlg || document.body).appendChild(ld);
+    $("loader-text").textContent = text; ld.hidden = false;
+  }
+  function hideLoader() { $("loader").hidden = true; }
+  function showSuccess(title, sub, next) {
+    hideLoader();
+    document.querySelectorAll(".success").forEach((x) => x.remove());
+    const wrap = document.createElement("div"); wrap.className = "success";
+    const card = document.createElement("div"); card.className = "success-card";
+    for (let i = 0; i < 26; i++) {
+      const c = document.createElement("span"); c.className = "confetti";
+      c.style.left = Math.random() * 100 + "%"; c.style.animationDelay = Math.random() * 0.4 + "s";
+      c.style.background = i % 3 === 0 ? "var(--ink)" : "var(--accent)"; card.append(c);
+    }
+    const logo = document.createElement("img"); logo.src = "logo.png"; logo.alt = "Reqo"; logo.className = "success-logo";
+    const t = document.createElement("div"); t.className = "success-title"; t.textContent = title + " 🎉";
+    const s2 = document.createElement("div"); s2.className = "success-sub"; s2.textContent = sub;
+    const h = document.createElement("div"); h.className = "small muted"; h.style.wordBreak = "break-all"; h.textContent = "Sample transaction 0x" + hex(64);
+    const done = document.createElement("button"); done.className = "btn"; done.textContent = "Done"; done.style.margin = "0";
+    done.onclick = () => wrap.remove();
+    card.append(logo, t, s2, h, done); wrap.append(card); document.body.append(wrap);
+    setTimeout(() => wrap.isConnected && wrap.remove(), 9000);
+    if (next) next();
+  }
+
+  // ---- dashboard banners ----
+  function setSlide(i) {
+    const sl = document.querySelectorAll(".slide");
+    S.slide = (i + sl.length) % sl.length;
+    sl.forEach((x, k) => x.classList.toggle("active", k === S.slide));
+    document.querySelectorAll(".slides .dots span, .slide-dots span").forEach((d, k) => d.classList.toggle("on", k === S.slide));
+  }
+  document.querySelectorAll(".slide").forEach((sl) => sl.onclick = () => show(sl.dataset.go));
+  setInterval(() => setSlide(S.slide + 1), 5000);
+  $("d-notice").onclick = () => show("wallet");
+
+  // ---- dashboard ----
+  function tokenRow(t) {
+    const row = document.createElement("div"); row.className = "tok-row"; row.style.cursor = "pointer"; row.style.alignItems = "flex-start";
+    const av = document.createElement("div"); av.className = "avatar"; av.style.background = t.color;
+    av.style.width = "56px"; av.style.height = "56px"; av.style.flex = "0 0 56px"; av.textContent = t.sym[0];
+    const meta = document.createElement("div"); meta.className = "tok-meta";
+    const nm = document.createElement("div"); nm.className = "tok-name"; nm.style.whiteSpace = "normal"; nm.textContent = t.name;
+    const b = document.createElement("span"); b.className = "badge" + (t.pqc ? " good" : ""); b.textContent = t.pqc ? "PQC launch" : "Legacy"; b.style.marginLeft = "6px"; nm.append(b);
+    if (mine(t)) { const m = document.createElement("span"); m.className = "badge"; m.textContent = "Your token"; m.style.marginLeft = "6px"; nm.append(m); }
+    const sub = document.createElement("div"); sub.className = "tok-sub"; sub.textContent = "$" + t.sym + " · " + short(t.addr);
+    const d = document.createElement("div"); d.style.cssText = "font-size:13px;line-height:1.45;margin-top:6px;word-break:break-word"; d.textContent = t.desc;
+    meta.append(nm, sub, d);
+    const copy = document.createElement("button"); copy.className = "icon-btn"; copy.innerHTML = COPY; copy.setAttribute("aria-label", "Copy address");
+    copy.onclick = (e) => { e.stopPropagation(); toast("Address copied (demo)"); };
+    row.onclick = () => { S.side = "buy"; show("trade"); $("t-token").value = t.sym; renderTrade(); };
+    row.append(av, meta, copy);
+    return row;
+  }
+  const ACT_FILTERS = [["all", "All"], ["trade", "Trade"], ["launch", "Launch"], ["ai", "Reqo AI"], ["send", "Send"]];
+  const LABEL = { trade: "Trade", launch: "Launch", ai: "Reqo AI", send: "Send" };
+  const typeOf = (a) => (a.ai ? "ai" : a.title.startsWith("Launched") ? "launch" : a.title.startsWith("Sent") ? "send" : "trade");
+  function renderActivity(list) {
+    const chips = document.createElement("div"); chips.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px";
+    ACT_FILTERS.forEach(([k, l]) => { const c = document.createElement("button"); c.className = "chip" + (S.actFilter === k ? " on" : ""); c.textContent = l; c.onclick = () => { S.actFilter = k; renderDash(); }; chips.append(c); });
+    list.append(chips);
+    const rows = S.activity.filter((x) => S.actFilter === "all" || typeOf(x) === S.actFilter);
+    if (!rows.length) { const m = document.createElement("div"); m.className = "muted small"; m.textContent = "No " + LABEL[S.actFilter] + " activity yet."; list.append(m); return; }
+    rows.slice(0, 30).forEach((x) => {
+      const r = document.createElement("div"); r.className = "tok-row"; r.style.cursor = "default"; r.style.alignItems = "flex-start";
+      const meta = document.createElement("div"); meta.className = "tok-meta";
+      const nm = document.createElement("div"); nm.className = "tok-name"; nm.style.whiteSpace = "normal"; nm.textContent = x.title;
+      const b = document.createElement("span"); b.className = "badge"; b.style.marginLeft = "6px"; b.textContent = LABEL[typeOf(x)]; nm.append(b);
+      const d = document.createElement("div"); d.className = "tok-sub"; d.textContent = x.detail + " · " + x.when;
+      meta.append(nm, d);
+      if (!x.ai) {
+        if (!x.hash) x.hash = "0x" + hex(64);
+        const h = document.createElement("div"); h.style.cssText = "font-size:12px;margin-top:4px;word-break:break-all;opacity:.8";
+        h.textContent = x.hash.slice(0, 10) + "…" + x.hash.slice(-6); meta.append(h);
+      }
+      r.append(meta); list.append(r);
+    });
+  }
+  function renderDash() {
+    const list = $("d-list"); list.innerHTML = "";
+    document.querySelectorAll("#dash-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.dtab === S.dashTab));
+    if (S.dashTab === "activity") {
+      $("d-title").textContent = "Activity"; $("d-count").textContent = "";
+      if (!S.connected) { list.innerHTML = '<div class="muted small">Connect your wallet to see your activity.</div>'; return; }
+      renderActivity(list); return;
+    }
+    const rows = S.dashTab === "launches" ? S.tokens.filter(mine) : S.tokens;
+    $("d-title").textContent = S.dashTab === "launches" ? "Your launches" : "Tokens on Reqo";
+    $("d-count").textContent = "(" + rows.length + ")";
+    if (!rows.length) { list.innerHTML = '<div class="muted small">' + (S.dashTab === "launches" ? "You have not launched a token yet." : "No tokens yet.") + "</div>"; return; }
+    rows.forEach((t) => list.append(tokenRow(t)));
+  }
+  document.querySelectorAll("#dash-tabs button").forEach((b) => b.onclick = () => { S.dashTab = b.dataset.dtab; renderDash(); });
+  $("d-refresh").onclick = () => { renderDash(); toast("Up to date (demo)"); };
+
+  // ---- launch ----
+  function updateLimit() { $("l-count").textContent = $("l-desc").value.length + " / 280"; }
+  $("l-desc").addEventListener("input", updateLimit);
+  $("l-review").onclick = () => {
+    const n = $("l-name").value.trim(), s = $("l-symbol").value.trim().toUpperCase(), sup = $("l-supply").value.trim();
+    const dlg = $("dlg-launch");
+    if (!n || !s || !sup) { toast("Fill in name, ticker and supply"); return; }
+    $("dlg-fields").textContent = n + " · $" + s + " · " + fmt(sup, 0) + " supply";
+    const clash = S.tokens.find((x) => x.sym.toLowerCase() === s.toLowerCase());
+    if (clash) $("dlg-ready").textContent = "✗ $" + s + " is already used by " + clash.name + " on Reqo. Choose a different ticker.";
+    else $("dlg-ready").textContent = S.connected ? "✓ $" + s + " is not used on Reqo yet. Ready to sign in QoreX (sample)." : "Connect your wallet to launch.";
+    $("dlg-noimg").checked = false;
+    $("dlg-noimg-wrap").hidden = false;
+    $("dlg-sign").disabled = !S.connected || !!clash;
+    $("dlg-result").textContent = "";
+    $("dlg-steps").textContent = "";
+    dlg.showModal();
+  };
+  $("dlg-close").onclick = () => $("dlg-launch").close();
+  $("dlg-sign").onclick = async () => {
+    if (!S.connected) return;
+    const n = $("l-name").value.trim(), s = $("l-symbol").value.trim().toUpperCase(), sup = Number($("l-supply").value.trim());
+    const steps = [["Signing the request in QoreX…", 1400], ["Approving 10 WQOR for the seed…", 1200], ["Creating your token on Diana…", 1600]];
+    $("dlg-sign").disabled = true;
+    for (const [text, ms] of steps) { $("dlg-steps").textContent += "✓ " + text.replace("…", "") + "\n"; showLoader(text); await sleep(ms); }
+    const t = { sym: s, name: n, desc: $("l-desc").value.trim() || "No description.", pqc: true, creator: ACCOUNT, addr: "0x" + hex(40), supply: sup, color: "#c6ff1a", pool: sup * 0.9, poolW: 10 };
+    S.tokens.unshift(t);
+    S.holdings.WQOR = (S.holdings.WQOR || 0) - 10;
+    S.activity.unshift({ title: "Launched $" + s, detail: fmt(sup, 0) + " supply", when: "just now" });
+    $("l-name").value = ""; $("l-symbol").value = ""; $("l-supply").value = ""; $("l-desc").value = ""; updateLimit();
+    $("dlg-launch").close();
+    showSuccess("Token launched", "$" + s + " launched (sample, nothing sent on-chain).", () => { S.dashTab = "tokens"; show("dashboard"); });
+  };
+
+  // ---- trade ----
+  function fillTokens() {
+    const sel = $("t-token"); const keep = sel.value; sel.innerHTML = "";
+    S.tokens.forEach((t) => { const o = document.createElement("option"); o.value = t.sym; o.textContent = "$" + t.sym + ": " + t.name; sel.append(o); });
+    if (keep) sel.value = keep;
+  }
+  function renderTrade() {
+    fillTokens();
+    const t = poolOf($("t-token").value) || S.tokens[0];
+    $("p-logo").style.background = t.color; $("p-logo").textContent = t.sym[0];
+    $("p-title").textContent = t.name + " · $" + t.sym;
+    $("p-price").textContent = "Demo price: " + PRICE + " QOR per token";
+    $("p-tok").textContent = fmt(t.pool, 0) + " $" + t.sym;
+    $("p-wq").textContent = fmt(t.poolW, 2) + " WQOR";
+    $("p-bal").textContent = S.connected ? fmt(S.holdings[t.sym] || 0, 0) + " $" + t.sym : "Connect your wallet";
+    $("t-buy").classList.toggle("on", S.side === "buy"); $("t-sell").classList.toggle("on", S.side === "sell");
+    $("t-bal").textContent = S.connected ? (S.side === "buy" ? fmt(S.qor, 2) + " QOR" : fmt(S.holdings[t.sym] || 0, 0) + " $" + t.sym) : "—";
+    updateTradeQuote();
+  }
+  function updateTradeQuote() {
+    const t = poolOf($("t-token").value) || S.tokens[0];
+    const amt = Number($("t-amount").value || 0);
+    const out = amt ? quote(t, S.side, amt) : 0;
+    $("t-out").textContent = amt ? (S.side === "buy" ? fmt(out, 0) + " $" + t.sym : fmt(out, 4) + " QOR") : "—";
+    $("t-go").disabled = false;
+    [...document.querySelectorAll("#view-trade *")].filter((el) => el.children.length === 0).forEach((el) => {
+      if (/you pay/i.test(el.textContent)) el.textContent = S.side === "buy" ? "You pay (QOR)" : "You pay ($" + t.sym + ")";
+      if (/you receive/i.test(el.textContent)) el.textContent = S.side === "buy" ? "You receive (estimate)" : "You receive (QOR, estimate)";
+    });
+    $("t-go").textContent = !S.connected ? "Connect wallet to trade"
+      : !amt ? "Enter an amount"
+      : S.side === "buy" ? "Buy $" + t.sym : "Sell $" + t.sym;
+    $("t-min").textContent = amt ? (S.side === "buy" ? fmt(out * 0.99, 0) + " $" + t.sym : fmt(out * 0.99, 4) + " QOR") : "—";
+  }
+  $("t-buy").onclick = () => { S.side = "buy"; renderTrade(); };
+  $("t-sell").onclick = () => { S.side = "sell"; renderTrade(); };
+  $("t-token").onchange = renderTrade;
+  $("t-amount").oninput = updateTradeQuote;
+  $("t-max").onclick = () => { $("t-amount").value = S.side === "buy" ? (S.qor * 0.5).toFixed(2) : Math.floor((S.holdings[$("t-token").value] || 0) / 2); updateTradeQuote(); };
+  $("t-go").onclick = async () => {
+    if (!S.connected) { $("connectBtn").click(); return; }
+    const t = poolOf($("t-token").value) || S.tokens[0];
+    const amt = Number($("t-amount").value || 0);
+    if (!amt) { $("t-status").textContent = "Enter an amount."; return; }
+    const out = quote(t, S.side, amt);
+    showLoader("Signing the permit…"); await sleep(1100);
+    showLoader("Signing the swap intent…"); await sleep(1100);
+    showLoader("Trading on Diana…"); await sleep(1500);
+    if (S.side === "buy") { S.qor -= amt; S.holdings[t.sym] = (S.holdings[t.sym] || 0) + out; t.pool -= out; t.poolW += amt; }
+    else { S.holdings[t.sym] -= amt; S.qor += out; t.pool += amt; t.poolW -= out; }
+    S.activity.unshift({ title: (S.side === "buy" ? "Bought" : "Sold") + " $" + t.sym, detail: fmt(amt, 4) + (S.side === "buy" ? " QOR" : " $" + t.sym), when: "just now" });
+    $("t-amount").value = ""; updateTradeQuote(); $("t-status").textContent = "";
+    showSuccess(S.side === "buy" ? "Trade confirmed" : "Sale confirmed", (S.side === "buy" ? "Bought" : "Sold") + " $" + t.sym + " (sample, nothing sent on-chain).", () => show("wallet"));
+  };
+
+  // ---- wallet ----
+  function renderWallet() {
+    if (!S.connected) { $("w-total").textContent = "0.00 QOR"; $("w-count").textContent = "Connect a wallet"; $("w-tokens").innerHTML = ""; $("act-list").innerHTML = ""; return; }
+    const items = [{ sym: "QOR", v: S.qor, value: S.qor }, { sym: "WQOR", v: S.holdings.WQOR || 0, value: S.holdings.WQOR || 0 }];
+    Object.entries(S.holdings).forEach(([sym, v]) => { if (sym !== "WQOR" && v > 0) items.push({ sym, v, value: v * PRICE }); });
+    items.filter((i) => i.v > 0).sort((a, b) => b.v - a.v);
+    const held = items.filter((i) => i.v > 0).sort((a, b) => b.value - a.value);
+    const total = held.reduce((s, i) => s + i.value, 0);
+    $("w-total").textContent = fmt(total, 2) + " QOR";
+    $("w-count").textContent = held.length + " held";
+    const box = $("w-tokens"); box.innerHTML = "";
+    held.forEach((i) => {
+      const t = S.tokens.find((x) => x.sym === i.sym);
+      const r = document.createElement("div"); r.className = "tok-row"; r.style.cursor = "default";
+      const av = document.createElement("div"); av.className = "avatar"; av.style.background = t ? t.color : "#3b4450"; av.textContent = i.sym[0];
+      av.style.width = "44px"; av.style.height = "44px"; av.style.flex = "0 0 44px";
+      const meta = document.createElement("div"); meta.className = "tok-meta";
+      meta.innerHTML = '<div class="tok-name"></div><div class="tok-sub"></div>';
+      meta.querySelector(".tok-name").textContent = i.sym;
+      meta.querySelector(".tok-sub").textContent = t ? t.name : (i.sym === "QOR" ? "QoreChain native" : "Wrapped QOR");
+      const amt = document.createElement("div"); amt.style.textAlign = "right";
+      amt.innerHTML = '<div style="font-weight:900"></div><div class="tok-sub"></div>';
+      amt.firstChild.textContent = fmt(i.v, i.v < 10 ? 4 : 0);
+      amt.lastChild.textContent = i.sym === "QOR" || i.sym === "WQOR" ? "" : fmt(i.value, 4) + " QOR";
+      r.append(av, meta, amt); box.append(r);
+    });
+    const act = $("act-list"); act.innerHTML = "";
+    S.activity.slice(0, 20).forEach((a) => { const r = document.createElement("div"); r.className = "tok-row"; r.innerHTML = '<div class="tok-meta"><div class="tok-name"></div><div class="tok-sub"></div></div>'; r.querySelector(".tok-name").textContent = a.title; r.querySelector(".tok-sub").textContent = a.detail + " · " + a.when; act.append(r); });
+  }
+  $("w-recv").onclick = () => toast("Demo receive address: " + (S.connected ? short(ACCOUNT) : "connect first"));
+  $("w-send").onclick = () => {
+    if (!S.connected) { toast("Connect your wallet first"); return; }
+    const sel = $("snd-asset"); sel.innerHTML = "";
+    ["QOR", "WQOR", ...Object.keys(S.holdings).filter((k) => k !== "WQOR" && S.holdings[k] > 0)].forEach((k) => { const o = document.createElement("option"); o.value = k; o.textContent = k; sel.append(o); });
+    $("snd-status").textContent = ""; $("dlg-send").showModal();
+  };
+  $("snd-close").onclick = () => $("dlg-send").close();
+  $("snd-go").onclick = async () => {
+    const asset = $("snd-asset").value, amt = Number($("snd-amt").value || 0), to = $("snd-to").value.trim();
+    if (!/^0x[0-9a-fA-F]{40}$/.test(to)) { $("snd-status").textContent = "Enter a valid 0x address (sample check)."; return; }
+    if (!amt || amt > (asset === "QOR" ? S.qor : S.holdings[asset] || 0)) { $("snd-status").textContent = "Not enough balance (sample check)."; return; }
+    $("snd-status").textContent = "Sending (sample)…";
+    showLoader("Sending on Diana…"); await sleep(1400);
+    if (asset === "QOR") S.qor -= amt; else S.holdings[asset] -= amt;
+    S.activity.unshift({ title: "Sent " + asset, detail: fmt(amt, 4) + " " + asset + " to " + short(to), when: "just now" });
+    $("snd-to").value = ""; $("snd-amt").value = "";
+    $("dlg-send").close();
+    showSuccess("Sent", fmt(amt, 4) + " " + asset + " sent to " + short(to) + " (sample, nothing sent on-chain).", () => renderWallet());
+  };
+  document.querySelectorAll("#act-filters .chip, [data-f]").forEach((b) => b.onclick = () => toast("Filter: " + b.dataset.f + " (demo)"));
+
+  // ---- Reqo AI ----
+  function bubble(node, who) { const m = document.createElement("div"); m.className = "msg " + who; if (typeof node === "string") m.textContent = node; else m.append(node); $("chat").append(m); $("chat").scrollTop = 1e9; }
+  function checkCard(title, lines) {
+    const box = document.createElement("div");
+    const h = document.createElement("strong"); h.textContent = title; box.append(h);
+    lines.forEach(([k, t]) => { const d = document.createElement("div"); d.className = k; d.textContent = (k === "ok" ? "✓ " : k === "bad" ? "✗ " : "⚠ ") + t; box.append(d); });
+    return box;
+  }
+  const DEMO_TOKENS = {};
+  S.tokens.forEach((t) => { DEMO_TOKENS[t.addr.toLowerCase()] = t; });
+  function verifyCard(addr) {
+    const t = DEMO_TOKENS[addr.toLowerCase()];
+    if (!t) return checkCard("Token verification (sample)", [
+      ["ok", "Sample result for " + addr + ": this is what a launch through MemeFactoryV4 looks like."],
+      ["ok", "Launched through MemeFactoryV4, which requires a verified ML-DSA-87 signature."],
+      ["ok", "Creator's key is registered on chain."],
+      ["ok", "Possession of the key is proven."],
+      ["warn", "Sample only. A live check reads the chain for this address."]
+    ]);
+    if (!t.pqc) return checkCard("Token verification", [["warn", "Launched through MemeFactoryV3: legacy, no PQC check."], ["ok", "Creator: " + t.creator]]);
+    return checkCard("Token verification", [
+      ["ok", "Launched through MemeFactoryV4, which requires a verified ML-DSA-87 signature."],
+      ["ok", "Creator: " + t.creator],
+      ["ok", "Creator's key is registered on chain."],
+      ["ok", "Algorithm: ML-DSA-87 (id 1)."],
+      ["ok", "Possession of the key is proven."],
+      ["ok", "Key hash: 0x" + hex(16) + "…"],
+      ["warn", "This is the creator's key status now. The launch's own signature is in its transaction."]
+    ]);
+  }
+  const REPLIES = [
+    [/meme|idea/i, "Try: \"A glowing coin called Lantern with 1 million supply, for people who walk home in the dark.\""],
+    [/ticker/i, "Short and memorable works best: 3 to 6 letters, and check the Reqo AI warning for existing tickers."],
+    [/description/i, "Say what the token is for, who it's for, and one thing that makes it different."],
+    [/buy|sell/i, "Open Trade, pick the token, and enter an amount. Trades are signed in QoreX."]
+  ];
+  const IDEAS = [
+    { name: "Lantern", sym: "LNTN", supply: "1000000", desc: "A glowing coin for people who walk home in the dark." },
+    { name: "Pebble", sym: "PEBL", supply: "1000000000", desc: "A small coin that builds up over time." },
+    { name: "Tidepool", sym: "TIDE", supply: "500000", desc: "A coin for people who collect things by the shore." }
+  ];
+  let ideaIdx = 0;
+  function ideaCard() {
+    const idea = IDEAS[ideaIdx++ % IDEAS.length];
+    const box = document.createElement("div");
+    box.innerHTML = "<strong>Token idea</strong>";
+    const p = document.createElement("div"); p.textContent = idea.name + " ($" + idea.sym + ") · " + fmt(idea.supply, 0) + " supply"; box.append(p);
+    const d = document.createElement("div"); d.textContent = idea.desc; box.append(d);
+    const b = document.createElement("button"); b.className = "chip"; b.textContent = "Use this idea"; b.style.marginTop = "8px";
+    b.onclick = () => {
+      $("l-name").value = idea.name; $("l-symbol").value = idea.sym; $("l-supply").value = idea.supply; $("l-desc").value = idea.desc;
+      updateLimit(); show("launch");
+    };
+    box.append(b);
+    return box;
+  }
+  async function aiSend(text) {
+    const t = text.trim(); if (!t) return;
+    bubble(t, "user");
+    if (/meme|idea|generate/i.test(t)) { await sleep(500); bubble(ideaCard(), "ai"); return; }
+    const vm = t.match(/0x[0-9a-fA-F]{40}/);
+    if (/^\s*verify\b/i.test(t) || /^0x[0-9a-fA-F]{40}$/.test(t)) {
+      const tk = vm && DEMO_TOKENS[vm[0].toLowerCase()];
+      S.activity.unshift({ title: "Reqo AI · verified " + (tk ? "$" + tk.sym : "an address"), detail: tk ? (tk.pqc ? "PQC launch" : "Legacy launch") : "not a Reqo token", when: "just now", ai: true });
+    } else {
+      S.activity.unshift({ title: "Reqo AI · asked", detail: t.slice(0, 60), when: "just now", ai: true });
+    }
+    if (/^\s*verify\b/i.test(t) || /^0x[0-9a-fA-F]{40}$/.test(t)) {
+      const m = t.match(/0x[0-9a-fA-F]{40}/);
+      if (!m) { bubble(checkCard("Token verification", [["warn", "Paste the full token address after verify, for example: verify 0x5A55ee69668Fda9A27566810366d1397d035b9dd"]]), "ai"); return; }
+      const wait = checkCard("Checking the demo chain…", [["ok", "Reading the token and key status (simulated)."]]);
+      bubble(wait, "ai"); await sleep(1200); wait.parentElement.remove();
+      bubble(verifyCard(m[0]), "ai"); return;
+    }
+    await sleep(500);
+    const r = REPLIES.find(([re]) => re.test(t));
+    bubble(r ? r[1] : "I can draft a token, suggest a ticker, or verify a token. Try \"verify\" with a token address.", "ai");
+  }
+  $("ai-send").onclick = () => { const v = $("ai-input").value; $("ai-input").value = ""; aiSend(v); };
+  $("ai-input").onkeydown = (e) => { if (e.key === "Enter") $("ai-send").click(); };
+  document.querySelectorAll("#ai-chips .chip").forEach((c) => c.onclick = () => {
+    if (c.dataset.fill) { $("ai-input").value = c.dataset.fill; $("ai-input").focus(); }
+    else aiSend(c.textContent);
+  });
+  $("ai-attach").onclick = () => toast("Picture uploads are simulated in the demo");
+  bubble("Hi, I'm Reqo AI. I can draft a token, suggest a ticker, or verify a token's launch.", "ai");
+
+  // ---- settings and documents (bundled copies, cited to the repository) ----
+  const REPO = "https://github.com/Collinxweb/Reqo/blob/main/";
+  const DOCS = [
+    { path: "README.md", title: "README", body: "<h3>Post-quantum scope</h3><p>Reqo's post-quantum authorization applies to launches through <code>MemeFactoryV4</code>. A launch is created only when the creator's registered ML-DSA-87 key signs the exact request.</p><p>MemeFactoryV3 is still deployed and creates tokens without that check. Tokens from it are labelled \"Legacy, no PQC check\" in the app.</p>" },
+    { path: "docs/QCAI-stage1.md", title: "QCAI stage 1 audit", body: "<h3>Verdict</h3><p>High-severity scope issue: the V3 factory creates tokens without the PQC check (F-01). Mitigated in the app with legacy labels; open on-chain.</p><ul><li>F-02 (low): duplicate tickers are allowed.</li><li>F-03 (informational): direct donations to a pool do not change prices.</li></ul><p>No finding allows funds to be taken from the factory or the pools.</p>" },
+    { path: "docs/PROGRESS.md", title: "Progress log", body: "<h3>First live launch on V4</h3><p>Token <code>0xb23E095B1EA613048B257247D6A6BDf1583CED3D</code>, created through MemeFactoryV4 with a QoreX signature checked on-chain.</p><p>Diana checks: <code>pqcVerify</code> returns true for the official vector and false for a tampered message; one call estimates at 311,540 gas.</p>" }
+  ];
+  function renderDocs() {
+    const box = $("doc-list"); box.innerHTML = "";
+    DOCS.forEach((d) => { const b = document.createElement("button"); b.className = "chip"; b.style.display = "block"; b.style.margin = "8px 0 0"; b.style.textAlign = "left"; b.textContent = d.title; b.onclick = () => openDoc(d); box.append(b); });
+  }
+  function openDoc(d) {
+    $("doc-card").hidden = false;
+    $("doc-title").textContent = d.title;
+    $("doc-source").innerHTML = 'Source: <a href="' + REPO + d.path + '" target="_blank" rel="noopener">github.com/Collinxweb/Reqo/blob/main/' + d.path + "</a> · bundled copy for the demo";
+    $("doc-body").innerHTML = d.body;
+    $("doc-card").scrollIntoView({ behavior: "smooth" });
+  }
+  $("doc-close").onclick = () => { $("doc-card").hidden = true; };
+  renderDocs();
+
+  // ---- start ----
+  const tag = document.createElement("div");
+  tag.textContent = "Sample walkthrough: nothing is sent on-chain. Transactions shown are samples.";
+  tag.style.cssText = "font-size:11px;text-align:center;padding:6px 10px;color:#ffb020;letter-spacing:.3px";
+  document.body.prepend(tag);
+  setSlide(0);
+  show("dashboard");
+  fillTokens();
+  renderTrade();
+  // Trade side: the buttons call these directly (defined here, where the trade state lives)
+  window.simSide = (side) => {
+    S.side = side === "sell" ? "sell" : "buy";
+    renderTrade();
+  };
+  document.getElementById("t-buy").addEventListener("click", () => window.simSide("buy"));
+  document.getElementById("t-sell").addEventListener("click", () => window.simSide("sell"));
 })();
+
+
+
 </script>
 </body>
 </html>
