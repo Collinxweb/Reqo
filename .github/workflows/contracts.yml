@@ -51,3 +51,11 @@ jobs:
 
       - name: Test
         run: forge test -vvv
+
+      - name: Upload V5 factory artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: reqo-v5-factory-${{ github.sha }}
+          path: out/ReqoV5.sol/MemeFactoryV5.json
+          if-no-files-found: error
+          retention-days: 14
