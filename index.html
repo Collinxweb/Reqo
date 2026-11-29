@@ -810,8 +810,19 @@ async function prepareAITopUp(text) {
 
     const unitT = tr / a, unitW = wr / a;
     const lots = tb / unitT < wb / unitW ? tb / unitT : wb / unitW;
-    if (lots === 0n)
-      throw new Error("Wallet cannot fund the smallest exact-ratio pair.");
+    if (lots === 0n) {
+      const td = await token.decimals();
+      throw new Error(
+        "Smallest exact pair requires " +
+        ethers.formatUnits(unitT, Number(td)) + " " + t.sym +
+        " + " +
+        ethers.formatUnits(unitW, Number(wd)) + " WQOR. " +
+        "Wallet holds " +
+        ethers.formatUnits(tb, Number(td)) + " " + t.sym +
+        " + " +
+        ethers.formatUnits(wb, Number(wd)) + " WQOR."
+      );
+    }
 
     const ta = lots * unitT, wa = lots * unitW;
 
