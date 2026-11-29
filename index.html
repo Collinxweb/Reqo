@@ -1181,7 +1181,29 @@ $("dlg-sign").onclick = async () => {
     if (!qs || !qs.pq || !qs.pq.signature) throw new Error("QoreX returned no post-quantum signature.");
     const pqSig = ethers.hexlify(Uint8Array.from(atob(qs.pq.signature), (c) => c.charCodeAt(0)));
 
+    // ML-DSA-87 signatures must be exactly 4,627 bytes.
+    const pqSigLength = ethers.getBytes(pqSig).length;
+    if (pqSigLength !== 4627) {
+      throw new Error("Unexpected ML-DSA-87 signature length: " + pqSigLength + " bytes; expected 4627.");
+    }
 
+    // Verify the exact message and signature through QoreX itself.
+    if (typeof window.qorex.native.verifyArbitrary !== "function") {
+      throw new Error("QoreX verifyArbitrary unavailable. Update QoreX before retrying.");
+    }
+
+    let walletVerified;
+    try {
+      walletVerified = await window.qorex.native.verifyArbitrary(
+        "qorechain-diana", qorNative, ethers.getBytes(data), qs
+      );
+    } catch (e) {
+      throw new Error("QoreX self-verification failed: " + (e.message || String(e)));
+    }
+
+    if (walletVerified !== true) {
+      throw new Error("QoreX rejected its own signature for the V5 launch payload.");
+    }
 
     // Check each piece on its own, so the failing step is named.
     const rpcErr = (e) => JSON.stringify({ code: e.code, msg: e.shortMessage || e.message, data: e.data, rpc: e.info && e.info.error ? e.info.error : null }).slice(0, 260);
