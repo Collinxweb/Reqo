@@ -929,11 +929,28 @@ if (eth()) {
   } catch (e) {}
   try {
     const onFn = eth().on;
-    if (typeof onFn === "function") onFn.call(eth(), "accountsChanged", (acc) => {
+    if (typeof onFn === "function") onFn.call(eth(), "accountsChanged", async (acc) => {
       me = acc[0] || null;
+      const changedAccount = me;
       qorNative = null;
       $("connectBtn").textContent = me ? short(me) : "Connect wallet";
       loadWallet();
+
+      // Refresh QoreX native address after an account switch.
+      const provider = eth();
+      if (changedAccount && provider && provider.isQoreX &&
+          window.qorex && window.qorex.native) {
+        try {
+          const k = await window.qorex.native.getKey("qorechain-diana");
+          if (me && me.toLowerCase() === changedAccount.toLowerCase()) {
+            qorNative = k && k.bech32Address ? k.bech32Address : null;
+          }
+        } catch (e) {
+          if (me && me.toLowerCase() === changedAccount.toLowerCase()) {
+            qorNative = null;
+          }
+        }
+      }
     });
   } catch (e) { /* some wallet providers wrap this property; balances still load on Connect */ }
 }
@@ -1119,25 +1136,8 @@ $("dlg-sign").onclick = async () => {
   const pg = { name: launchDraft.name, symbol: launchDraft.symbol };
   setProgress({ ...pg, text: "Starting..." });
   try {
-    const signer = await getSigner();
-    const addr = await signer.getAddress();
-    const wq = new ethers.Contract(WQOR, WQ_FULL, signer);
-    await resolveV5Factory();
-    const fac = new ethers.Contract(FACTORY_V5, FAC_V5, signer);
-    // V5 launch: QoreX signs the request with the account's ML-DSA-87 key.
-    if (!isQoreXWallet() || !window.qorex || !window.qorex.native || !qorNative) throw new Error("Launching needs QoreX, which signs with your quantum-safe key. Connect QoreX.");
-    const nonce = BigInt(Date.now());
-    const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
     const supplyN = BigInt(launchDraft.supply);
-    const fullMsg = await fac.messageFor(addr, nonce, deadline, launchDraft.name, launchDraft.symbol, supplyN, launchDraft.description);
-    const data = ethers.dataSlice(fullMsg, 33); // QoreX adds the "qorechain-msg-v1|qorechain-diana|" prefix itself
-    const [registered, algId, registeredKey, proven] = await new ethers.Contract(PQC_KEY_STATUS, KEY_ABI, reader).pqcKeyStatus(addr);
-    if (!registered || Number(algId) !== 1 || !proven) throw new Error("The connected account " + addr + " has no registered, proven key. Register it in QoreX, or connect the account that is registered.");
-    const qs = await window.qorex.native.signArbitrary("qorechain-diana", qorNative, ethers.getBytes(data));
-    if (!qs || !qs.pq || !qs.pq.signature) throw new Error("QoreX returned no post-quantum signature.");
-    const pqSig = ethers.hexlify(Uint8Array.from(atob(qs.pq.signature), (c) => c.charCodeAt(0)));
-
-    // V5 launch preflight: reject invalid requests before wallet transactions.
+    // V5 local validation: reject invalid input before wallet interaction.
     const nameBytes = new TextEncoder().encode(launchDraft.name);
     const symbolBytes = new TextEncoder().encode(launchDraft.symbol);
     const descriptionBytes = new TextEncoder().encode(launchDraft.description);
@@ -1156,6 +1156,11 @@ $("dlg-sign").onclick = async () => {
     if (supplyN <= 0n || supplyN > 1000000000000n)
       throw new Error("V5: supply must be between 1 and 1 trillion");
 
+    const signer = await getSigner();
+    const addr = await signer.getAddress();
+    const wq = new ethers.Contract(WQOR, WQ_FULL, signer);
+    await resolveV5Factory();
+    const fac = new ethers.Contract(FACTORY_V5, FAC_V5, signer);
     const preflightRegistry = new ethers.Contract(
       await fac.registry(), REGISTRY_V5_ABI, reader
     );
@@ -1163,6 +1168,20 @@ $("dlg-sign").onclick = async () => {
     const existing = await preflightRegistry.tokenByTicker(ticker);
     if (existing !== ethers.ZeroAddress)
       throw new Error("V5: ticker already registered");
+
+    // V5 launch: QoreX signs the request with the account's ML-DSA-87 key.
+    if (!isQoreXWallet() || !window.qorex || !window.qorex.native || !qorNative) throw new Error("Launching needs QoreX, which signs with your quantum-safe key. Connect QoreX.");
+    const nonce = BigInt(Date.now());
+    const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
+    const fullMsg = await fac.messageFor(addr, nonce, deadline, launchDraft.name, launchDraft.symbol, supplyN, launchDraft.description);
+    const data = ethers.dataSlice(fullMsg, 33); // QoreX adds the "qorechain-msg-v1|qorechain-diana|" prefix itself
+    const [registered, algId, registeredKey, proven] = await new ethers.Contract(PQC_KEY_STATUS, KEY_ABI, reader).pqcKeyStatus(addr);
+    if (!registered || Number(algId) !== 1 || !proven) throw new Error("The connected account " + addr + " has no registered, proven key. Register it in QoreX, or connect the account that is registered.");
+    const qs = await window.qorex.native.signArbitrary("qorechain-diana", qorNative, ethers.getBytes(data));
+    if (!qs || !qs.pq || !qs.pq.signature) throw new Error("QoreX returned no post-quantum signature.");
+    const pqSig = ethers.hexlify(Uint8Array.from(atob(qs.pq.signature), (c) => c.charCodeAt(0)));
+
+
 
     // Check each piece on its own, so the failing step is named.
     const rpcErr = (e) => JSON.stringify({ code: e.code, msg: e.shortMessage || e.message, data: e.data, rpc: e.info && e.info.error ? e.info.error : null }).slice(0, 260);
