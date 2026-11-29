@@ -702,10 +702,12 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
     }
 
     $("cd-add-go").disabled = true;
-    $("cd-add-status").textContent = "Simulating liquidity top-up…";
+    $("cd-add-status").textContent = "Preparing liquidity top-up…";
+
+    showLoader("Adding liquidity to your sample pool…");
 
     setTimeout(() => {
-      // Demo only: no wallet balance restrictions or deductions.
+      // Demo only: accept any positive amount without wallet balance checks.
       t.pool += tokenNeed;
       t.poolW += wqor;
 
@@ -720,10 +722,17 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
       setupDemoAddPanel(t);
 
       $("cd-add-status").textContent =
-        "Liquidity top-up simulated successfully. Any positive amount is accepted in this demo. No wallet signatures or on-chain transactions.";
+        "Liquidity top-up simulated successfully. No wallet signatures or on-chain transactions.";
 
       $("cd-add-go").disabled = false;
-    }, 450);
+
+      showSuccess(
+        "Liquidity Added!",
+        fmt(tokenNeed, 4) + " $" + t.sym +
+        " and " + fmt(wqor, 7) +
+        " WQOR added to the sample pool successfully."
+      );
+    }, 1800);
   }
 
   $("set-creator").onclick = () => { show("creator"); renderCreator(); };
