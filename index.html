@@ -439,10 +439,10 @@ const COPY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 // ---- v4 launch and multi-factory listing ----
 const FACTORY_V3 = "0x65353cD68F5f0E3e6FD3c578f1215E36dA25Ed8f";
 const FACTORY_V4 = "0xcD9eAC95a40FC237a634BB792bE44e899B9d0F57";
-const FACTORY_LIST = [FACTORY_V3, FACTORY_V4];
-
-// V5 is intentionally disabled until a verified deployment is configured.
 const FACTORY_V5 = "0x3e5a6f7461765528bd51a0901666db0179eff869";
+const FACTORY_LIST = [FACTORY_V3, FACTORY_V4, FACTORY_V5];
+
+// V5 deployment is verified; trading remains disabled pending live buy/sell tests.
 const V5_TRADING_ENABLED = false;
 
 const FAC_V5 = [
@@ -1942,7 +1942,7 @@ withLoader("dlg-sign", "Creating your token. Confirm each step in QoreX...");
 $("menu-btn").onclick = () => show("settings");
 
 // ---- Dashboard (v4.16.1): tokens, launches and activity, all read live ----
-function dashRow(r) {
+function dashRow(r, onClick) {
   const row = document.createElement("div");
   row.className = "tok-row"; row.style.cursor = "pointer"; row.style.alignItems = "flex-start";
   row.onclick = () => openTradeFor(r.addr);
@@ -1969,6 +1969,7 @@ function dashRow(r) {
     navigator.clipboard.writeText(r.addr).then(() => toast("Address copied")).catch(() => toast("Copy failed"));
   };
   row.append(av, meta, copy);
+  if (onClick) row.onclick = onClick;
   return row;
 }
 function dashActivity() {
@@ -2002,14 +2003,20 @@ async function renderDashboard() {
       const [symbol, name, desc, creator] = await Promise.all([
         c.symbol(), c.name(), c.description().catch(() => ""), c.creator().catch(() => ethers.ZeroAddress)
       ]);
-      return { addr: t.addr, symbol, name, desc: desc.replace(/\s*img:\S+/, "").trim(), img: imgFrom(desc), pqc: t.factory === FACTORY_V4,
+      return { addr: t.addr, symbol, name, desc: desc.replace(/\s*img:\S+/, "").trim(), img: imgFrom(desc), pqc: t.factory === FACTORY_V4 || t.factory === FACTORY_V5, factory: t.factory,
                mine: !!me && creator.toLowerCase() === me.toLowerCase() };
     }));
     const shown = dashTab === "launches" ? rows.filter((r) => r.mine) : rows;
     $("d-count").textContent = "(" + shown.length + ")";
     list.textContent = "";
     if (!shown.length) { list.textContent = dashTab === "launches" ? "You have not launched a token yet." : "No tokens launched yet."; return; }
-    for (const r of shown) list.append(dashRow(r));
+    for (const r of shown) list.append(dashRow(r, () => {
+      if (r.factory === FACTORY_V5) {
+        toast("V5 trading is not enabled yet.");
+        return;
+      }
+      openTradeFor(r.addr);
+    }));
   } catch (e) { list.textContent = "Could not load tokens from the chain: " + errText(e); }
 }
 async function loadDashboard() { return renderDashboard(); }
