@@ -349,7 +349,7 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
     <div class="card" id="cd-add" hidden style="padding:16px">
       <div class="lbl">Add liquidity</div>
       <div class="muted small" id="cd-add-rule" style="margin:4px 0 10px"></div>
-      <input id="cd-wqor" inputmode="decimal" placeholder="WQOR to add" style="width:100%;padding:12px;border-radius:14px;border:1px solid rgba(128,128,128,.3);background:transparent;color:inherit;font:inherit">
+      <input id="cd-wqor" inputmode="decimal" placeholder="QOR to add" style="width:100%;padding:12px;border-radius:14px;border:1px solid rgba(128,128,128,.3);background:transparent;color:inherit;font:inherit">
       <button class="btn" id="cd-add-go">Add liquidity</button>
       <div class="small" id="cd-add-status" style="margin-top:8px"></div>
     </div>
@@ -677,7 +677,11 @@ async function prepareAITopUp(text) {
 
     const g = gcd(tr, wr);
     const unitT = tr / g, unitW = wr / g;
-    const lots = tb / unitT < wb / unitW ? tb / unitT : wb / unitW;
+    const native = await reader.getBalance(me);
+    const gasReserve = ethers.parseEther("0.1");
+    const available = wb + (native > gasReserve ? native - gasReserve : 0n);
+    const lots = tb / unitT < available / unitW
+      ? tb / unitT : available / unitW;
 
     if (lots === 0n) {
       throw new Error(
@@ -2002,7 +2006,7 @@ function setupAddPanel(t) {
   const g = t.tokenR && t.wqorR ? gcd(t.tokenR, t.wqorR) : 0n;
   const step = g ? t.wqorR / g : 0n, tstep = g ? t.tokenR / g : 0n;
   $("cd-add-rule").textContent = g
-    ? "Enter a multiple of " + fmtUnits(step) + " WQOR. Each step adds " + fmtUnits(tstep) + " $" + t.sym + " with it, so the price stays the same."
+    ? "Enter a multiple of " + fmtUnits(step) + " QOR. Each step adds " + fmtUnits(tstep) + " $" + t.sym + " with it, so the price stays the same."
     : "This pool has no liquidity to match yet.";
   $("cd-add-go").onclick = () => addLiquidity(t);
   $("cd-add-status").textContent = "";
@@ -2023,6 +2027,18 @@ async function addLiquidity(t) {
     if (who.toLowerCase() !== t.creator.toLowerCase()) throw new Error("Only the creator can add liquidity to this token.");
     const tok = new ethers.Contract(t.addr, APPROVE_ABI, signer);
     const wq = new ethers.Contract(WQOR, APPROVE_ABI, signer);
+    const wrapped = new ethers.Contract(WQOR, WQ_FULL, signer);
+    const wrappedBal = await wrapped.balanceOf(who);
+    if (wrappedBal < wqorIn) {
+      const need = wqorIn - wrappedBal;
+      const native = await reader.getBalance(who);
+      const gasReserve = ethers.parseEther("0.1");
+      if (native < need + gasReserve)
+        throw new Error("Insufficient QOR for wrapping plus gas reserve.");
+      showLoader("Wrap " + fmtUnits(need) +
+        " QOR into WQOR. Confirm in your wallet.");
+      await (await wrapped.deposit({ value: need })).wait();
+    }
     showLoader("Checking approvals…");
     if ((await tok.allowance(who, t.pool)) < tokenIn) {
       showLoader("Approving " + fmtUnits(tokenIn) + " $" + t.sym + "…");
