@@ -442,8 +442,8 @@ const FACTORY_V4 = "0xcD9eAC95a40FC237a634BB792bE44e899B9d0F57";
 const FACTORY_V5 = "0x3e5a6f7461765528bd51a0901666db0179eff869";
 const FACTORY_LIST = [FACTORY_V3, FACTORY_V4, FACTORY_V5];
 
-// V5 deployment is verified; trading remains disabled pending live buy/sell tests.
-const V5_TRADING_ENABLED = false;
+// Enable V5 testnet trading in production.
+const V5_TRADING_ENABLED = true;
 
 const FAC_V5 = [
   "function registry() view returns (address)",
@@ -466,9 +466,11 @@ const REGISTRY_V5_ABI = [
 ];
 
 const POOL_V5_ABI = [
+  "function factory() view returns (address)",
   "function token() view returns (address)",
   "function wqor() view returns (address)",
-  "function creator() view returns (address)"
+  "function creator() view returns (address)",
+  "function seeded() view returns (bool)"
 ];
 
 async function resolveV5Factory() {
@@ -553,10 +555,12 @@ async function resolveV5Token(addr, context) {
 
   const pc = new ethers.Contract(pool, POOL_V5_ABI, reader);
 
-  const [poolToken, poolWqor, poolCreator] = await Promise.all([
+  const [poolFactory, poolToken, poolWqor, poolCreator, seeded] = await Promise.all([
+    pc.factory(),
     pc.token(),
     pc.wqor(),
-    pc.creator()
+    pc.creator(),
+    pc.seeded()
   ]);
 
   const tokenCreator = await token.creator();
@@ -567,10 +571,12 @@ async function resolveV5Token(addr, context) {
     !eq(registeredToken, addr) ||
     !eq(registeredPool, pool) ||
     !eq(registeredCreator, creator) ||
+    !eq(poolFactory, FACTORY_V5) ||
     !eq(poolToken, addr) ||
     !eq(poolWqor, WQOR) ||
     !eq(poolCreator, creator) ||
-    !eq(tokenCreator, creator)
+    !eq(tokenCreator, creator) ||
+    !seeded
   ) {
     throw new Error("V5 canonical token/pool mismatch");
   }
@@ -1436,7 +1442,11 @@ let tradeTokens = [], tradeSide = "buy", slipPct = 3, tradeBusy = false, tradeBa
 const GAS_RESERVE = ethers.parseEther("0.2");
 // What the user can spend when buying: QOR plus WQOR they already hold, keeping gas aside.
 function availableFor(buy) {
-  if (buy) return tradeBal.wqor === null ? null : tradeBal.wqor + tradeBal.qor - GAS_RESERVE;
+  if (buy) {
+    if (tradeBal.wqor === null || tradeBal.qor === null) return null;
+    const total = tradeBal.wqor + tradeBal.qor;
+    return total > GAS_RESERVE ? total - GAS_RESERVE : 0n;
+  }
   return tradeBal.tok;
 }
 const curToken = () => tradeTokens[Number($("t-token").value)];
@@ -1468,9 +1478,11 @@ async function refreshTrade() {
 
 async function tradeQuote() {
   const t = curToken(); const go = $("t-go");
-  if (!t || !t.factory || t.factory.toLowerCase() !== FACTORY_V4.toLowerCase()) {
+  const factory = t && t.factory ? t.factory.toLowerCase() : "";
+  if (factory !== FACTORY_V4.toLowerCase() &&
+      !(V5_TRADING_ENABLED && factory === FACTORY_V5.toLowerCase())) {
     go.disabled = true;
-    go.textContent = "Select a verified V4 token";
+    go.textContent = "Select a verified V4/V5 token";
     return;
   }
   const s = $("t-amount").value.trim();
@@ -1513,8 +1525,11 @@ $("t-max").onclick = () => {
 
 $("t-go").onclick = async () => {
   const t = curToken();
-  if (!t || !t.factory || t.factory.toLowerCase() !== FACTORY_V4.toLowerCase()) {
-    toast("Select a verified V4 token");
+  const selectedFactory = t && t.factory ? t.factory.toLowerCase() : "";
+  const selectedV4 = selectedFactory === FACTORY_V4.toLowerCase();
+  const selectedV5 = selectedFactory === FACTORY_V5.toLowerCase() && V5_TRADING_ENABLED;
+  if (!selectedV4 && !selectedV5) {
+    toast("Select a verified V4/V5 token");
     return;
   }
   if (!me) return connectWallet();
@@ -1537,14 +1552,19 @@ $("t-go").onclick = async () => {
     if (BigInt(walletChain) !== BigInt(CHAIN_ID))
       throw new Error("Wallet is not on Diana chain 9800");
 
-    if (t.factory.toLowerCase() !== FACTORY_V4.toLowerCase())
-      throw new Error("Selected token is not from the V4 factory");
+    let canonical;
+    if (selectedV4) {
+      const fac = new ethers.Contract(FACTORY_V4, FAC_V4_TRADE_ABI, reader);
+      canonical = await resolveV4Token(t.addr, fac);
+    } else {
+      const v5 = await resolveV5Factory();
+      canonical = await resolveV5Token(t.addr, v5);
+    }
 
-    const fac = new ethers.Contract(FACTORY_V4, FAC_V4_TRADE_ABI, reader);
-    const canonical = await resolveV4Token(t.addr, fac);
     if (canonical.addr.toLowerCase() !== t.addr.toLowerCase() ||
-        canonical.pool.toLowerCase() !== t.pool.toLowerCase())
-      throw new Error("Selected token or pool is not canonical V4");
+        canonical.pool.toLowerCase() !== t.pool.toLowerCase() ||
+        canonical.factory.toLowerCase() !== selectedFactory)
+      throw new Error("Selected token or pool failed canonical factory verification");
 
     const pool = canonical.pool;
     if (buy) {
@@ -1816,33 +1836,46 @@ async function loadTradeTokens() {
     if (Number(network.chainId) !== CHAIN_ID)
       throw new Error("Read-only provider is not on Diana chain 9800");
 
-    const fac = new ethers.Contract(FACTORY_V4, FAC_V4_TRADE_ABI, reader);
+    // Load and independently verify V4 tokens.
+    const fac4 = new ethers.Contract(FACTORY_V4, FAC_V4_TRADE_ABI, reader);
     if (await reader.getCode(FACTORY_V4) === "0x")
       throw new Error("V4 factory code is missing");
 
-    const n = Number(await fac.tokenCount());
-    if (!Number.isSafeInteger(n) || n < 0 || n > 10000)
+    const n4 = Number(await fac4.tokenCount());
+    if (!Number.isSafeInteger(n4) || n4 < 0 || n4 > 10000)
       throw new Error("Invalid V4 token count");
 
-    for (let i = 0; i < n; i++) {
-      const addr = await fac.tokens(i);
-      tradeTokens.push(await resolveV4Token(addr, fac));
+    for (let i = 0; i < n4; i++) {
+      const addr = await fac4.tokens(i);
+      tradeTokens.push(await resolveV4Token(addr, fac4));
+    }
+
+    // Load V5 only through its verified factory + registry path.
+    const v5 = await resolveV5Factory();
+    const n5 = Number(await v5.fac.tokenCount());
+    if (!Number.isSafeInteger(n5) || n5 < 0 || n5 > 10000)
+      throw new Error("Invalid V5 token count");
+
+    for (let i = 0; i < n5; i++) {
+      const addr = await v5.fac.tokens(i);
+      tradeTokens.push(await resolveV5Token(addr, v5));
     }
 
     if (!tradeTokens.length) {
       const o = document.createElement("option");
-      o.textContent = "No V4 tokens available";
+      o.textContent = "No V4/V5 tokens available";
       sel.append(o);
       $("t-go").disabled = true;
-      $("t-go").textContent = "No V4 tokens";
-      $("t-status").textContent = "No tokens are currently registered in the V4 factory.";
+      $("t-go").textContent = "No tradeable tokens";
+      $("t-status").textContent = "No verified V4 or V5 pools are available.";
       return;
     }
 
     tradeTokens.forEach((t, i) => {
       const o = document.createElement("option");
       o.value = String(i);
-      o.textContent = "$" + t.sym + ": " + t.name;
+      o.textContent = "$" + t.sym + ": " + t.name +
+        (t.factory.toLowerCase() === FACTORY_V5.toLowerCase() ? " · V5" : " · V4");
       sel.append(o);
     });
 
@@ -1852,11 +1885,11 @@ async function loadTradeTokens() {
     tradeTokens = [];
     sel.textContent = "";
     const o = document.createElement("option");
-    o.textContent = "V4 verification failed";
+    o.textContent = "Factory verification failed";
     sel.append(o);
     $("t-go").disabled = true;
     $("t-go").textContent = "Trading unavailable";
-    $("t-status").textContent = "V4 verification failed: " + errText(e);
+    $("t-status").textContent = "V4/V5 verification failed: " + errText(e);
     throw e;
   }
 }
