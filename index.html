@@ -2290,6 +2290,98 @@ async function refreshSettings() {
     $("set-auth-val").textContent = registered && Number(algId) === 1 && proven ? "Registered" : "Not registered";
   } catch (e) { $("set-auth-val").textContent = "Unavailable"; }
 }
+
+const REQO_TU_POOL = [
+  "function tokenReserve() view returns (uint256)",
+  "function wqorReserve() view returns (uint256)",
+  "function topUp(uint256,uint256)"
+];
+const REQO_TU_ERC = [
+  "function balanceOf(address) view returns (uint256)",
+  "function allowance(address,address) view returns (uint256)",
+  "function approve(address,uint256) returns (bool)",
+  "function decimals() view returns (uint8)"
+];
+
+function addCreatorTopUp(row, t) {
+  const panel = document.createElement("div");
+  const input = document.createElement("input");
+  input.placeholder = "WQOR amount";
+  input.inputMode = "decimal";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Top Up Liquidity";
+  const status = document.createElement("div");
+  status.textContent = "Creator-only · WQOR required";
+
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      const provider = new ethers.BrowserProvider(window.ethereum);
+      const signer = await provider.getSigner();
+      const wallet = await signer.getAddress();
+      const net = await provider.getNetwork();
+      if (Number(net.chainId) !== CHAIN_ID)
+        throw new Error("Switch to Diana");
+      if (wallet.toLowerCase() !== t.creator.toLowerCase())
+        throw new Error("Creator only");
+
+      const v5 = await resolveV5Factory();
+      const verified = await resolveV5Token(t.addr, v5);
+      if (verified.pool.toLowerCase() !== t.pool.toLowerCase() ||
+          verified.creator.toLowerCase() !== wallet.toLowerCase())
+        throw new Error("Pool verification failed");
+
+      const pool = new ethers.Contract(t.pool, REQO_TU_POOL, signer);
+      const token = new ethers.Contract(t.addr, REQO_TU_ERC, signer);
+      const wqor = new ethers.Contract(WQOR, REQO_TU_ERC, signer);
+      const [tr, wr, td, wd] = await Promise.all([
+        pool.tokenReserve(), pool.wqorReserve(),
+        token.decimals(), wqor.decimals()
+      ]);
+      if (tr <= 0n || wr <= 0n) throw new Error("Pool not seeded");
+
+      const wa = ethers.parseUnits(input.value.trim(), Number(wd));
+      if (wa <= 0n || (wa * tr) % wr !== 0n)
+        throw new Error("Enter a positive, exactly proportional WQOR amount");
+      const ta = wa * tr / wr;
+
+      const [tb, wb, tal, wal] = await Promise.all([
+        token.balanceOf(wallet), wqor.balanceOf(wallet),
+        token.allowance(wallet, t.pool), wqor.allowance(wallet, t.pool)
+      ]);
+      if (tb < ta || wb < wa) throw new Error("Insufficient token or WQOR");
+      if (!confirm("Top up " + t.sym + "?\nToken: " +
+          ethers.formatUnits(ta, Number(td)) + "\nWQOR: " +
+          ethers.formatUnits(wa, Number(wd)) +
+          "\nApprovals may require separate transactions.")) return;
+
+      if (tal < ta) {
+        status.textContent = "Approve token…";
+        await (await token.approve(t.pool, ta)).wait();
+      }
+      if (wal < wa) {
+        status.textContent = "Approve WQOR…";
+        await (await wqor.approve(t.pool, wa)).wait();
+      }
+
+      status.textContent = "Submitting top-up…";
+      await pool.topUp.staticCall(ta, wa);
+      const tx = await pool.topUp(ta, wa);
+      status.textContent = "Pending: " + tx.hash;
+      await tx.wait();
+      status.textContent = "Confirmed: " + tx.hash;
+      await refreshCreatorDashboard();
+    } catch (e) {
+      status.textContent = "Top-up failed: " + errText(e);
+    } finally {
+      button.disabled = false;
+    }
+  };
+  panel.append(input, button, status);
+  row.appendChild(panel);
+}
+
 let creatorLoadId = 0;
 
 async function refreshCreatorDashboard() {
@@ -2333,6 +2425,7 @@ async function refreshCreatorDashboard() {
 
     for (const t of rows) {
       const row = document.createElement("div");
+      addCreatorTopUp(row, t);
       row.style.cssText = "padding:10px 0;border-top:1px solid var(--line,#444)";
 
       const title = document.createElement("div");
