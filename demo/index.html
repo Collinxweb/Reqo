@@ -305,6 +305,11 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
       <div class="row"><div><div class="tok-name">QoreX wallet</div><div class="tok-sub" id="set-wallet">Not connected</div></div><span class="muted small" id="set-wallet-action">Connect in header</span></div>
     </div>
 
+    <div class="lbl">Creator dashboard</div>
+    <div class="card" style="padding:0">
+      <button class="set-row" id="set-creator"><div><div class="tok-name">My tokens</div><div class="tok-sub">Every token you created on Reqo</div></div><span>›</span></button>
+    </div>
+
     <div class="lbl">Preferences</div>
     <div class="card" style="padding:0">
       <button class="set-row" id="set-theme"><div><div class="tok-name">Appearance</div><div class="tok-sub">Interface theme</div></div><span id="set-theme-val" class="muted small"></span></button>
@@ -326,6 +331,35 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
     </div>
   </section>
 
+
+  <!-- CREATOR DASHBOARD: production screen hierarchy, sample data only -->
+  <section id="view-creator" hidden>
+    <div class="row" style="margin:6px 0 12px"><button class="chip" onclick="show('settings')">← Settings</button><span class="badge good">Diana</span></div>
+    <h2 style="margin:0">Creator dashboard</h2>
+    <div class="muted small" style="margin:4px 0 12px">Every token you created on Reqo.</div>
+    <div class="card" style="padding:14px">
+      <div class="row"><div><div class="tok-name">My tokens</div><div class="tok-sub" id="cr-sub">Connect your wallet to view your tokens.</div></div><button class="chip" id="cr-refresh" style="margin:0">Refresh</button></div>
+    </div>
+    <div class="card" style="padding:0" id="cr-list"></div>
+  </section>
+
+  <section id="view-creator-detail" hidden>
+    <div class="row" style="margin:6px 0 12px"><button class="chip" id="cd-back">← My tokens</button></div>
+    <div class="card" id="cd-head" style="padding:16px"></div>
+    <div class="card" id="cd-info" style="padding:16px"></div>
+    <div class="card" id="cd-liq" style="padding:16px"></div>
+    <div class="card" style="padding:16px"><div class="lbl">Quick actions</div><div id="cd-actions" style="display:grid;gap:8px;margin-top:8px"></div></div>
+    <div class="card" id="cd-add" hidden style="padding:16px">
+      <div class="lbl">Add liquidity</div>
+      <div class="muted small" id="cd-add-rule" style="margin:4px 0 10px"></div>
+      <input class="field" id="cd-wqor" inputmode="decimal" placeholder="QOR to add" style="width:100%">
+      <div class="tok-sub" id="cd-token-estimate" style="margin-top:6px"></div>
+      <button class="btn" id="cd-add-go">Add liquidity</button>
+      <div class="small" id="cd-add-status" style="margin-top:8px"></div>
+    </div>
+    <div class="card" id="cd-banner" style="padding:14px"></div>
+  </section>
+
   <!-- REQO AI -->
   <section id="view-ai" hidden>
     <div class="card" style="padding:16px">
@@ -342,7 +376,7 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
           <div class="msg ai">Try: "A frog coin called Croak with 1 million supply, for people who love ponds."</div>
         </div>
         <div>
-          <div id="ai-chips"><button class="chip">Generate a meme idea</button><button class="chip">Suggest a ticker</button><button class="chip">Write a description</button><button class="chip">Buy a token</button><button class="chip">Sell a token</button><button class="chip" data-fill="verify 0x">Verify a token</button></div>
+          <div id="ai-chips"><button class="chip">Generate a meme idea</button><button class="chip">Suggest a ticker</button><button class="chip">Write a description</button><button class="chip">Buy a token</button><button class="chip">Sell a token</button><button class="chip">Liquidity Top-up</button><button class="chip" data-fill="verify 0x">Verify a token</button></div>
           <div class="attach" id="ai-attach" hidden><img id="ai-thumb" alt=""><span id="ai-attach-name"></span><button class="chip" id="ai-remove" style="margin:0">Remove</button></div>
           <div class="composer">
             <label class="round" title="Attach an image">
@@ -419,8 +453,9 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
   const S = {
     connected: false,
     qor: 42.18,
-    holdings: { WQOR: 3.5, RELAY: 1200000, SHELTER: 250000, DIP: 52000, PATCH: 8000 },
+    holdings: { WQOR: 3.5, TV5: 80000, RELAY: 1200000, SHELTER: 250000, DIP: 52000, PATCH: 8000 },
     tokens: [
+      { sym: "TV5", name: "Token V5", desc: "V5 creator token · Diana testnet walkthrough.", pqc: true, factory: "V5", creator: ACCOUNT, addr: "0xc55332476F9d9577B3b6e1410bF4aC3D4fB83A30", supply: 1000000000, color: "#c6ff1a", pool: 1326193.3938, poolW: 9.4403519 },
       { sym: "RELAY", name: "Mesh Relay", desc: "Off-grid mesh messaging for field teams.", pqc: true, creator: ACCOUNT, addr: "0x5A55ee69668Fda9A27566810366d1397d035b9dd", supply: 1000000000, color: "#2b6cb0", pool: 900000000, poolW: 9 },
       { sym: "SHELTER", name: "Shelter", desc: "Emergency supplies, mapped and ready.", pqc: true, creator: "0x9C55a1d0a7b4E3c2F8e1D9A6b5c4E3f2A1B07BCd", addr: "0x9C55a1d0a7b4E3c2F8e1D9A6b5c4E3f2A1B07BCd", supply: 500000000, color: "#8a5a2b", pool: 240000000, poolW: 9 },
       { sym: "REUSE", name: "REUSE", desc: "Rewards for repairing and reusing goods.", pqc: true, creator: "0xc2Fb0e4a9d1b7C6e5F3a2B1c0D9e8F7a6B5cC9C2", addr: "0xc2Fb0e4a9d1b7C6e5F3a2B1c0D9e8F7a6B5cC9C2", supply: 200000000, color: "#1f7a6d", pool: 180000000, poolW: 9 },
@@ -441,11 +476,14 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
     dashTab: "tokens", side: "buy", slide: 0
   };
   const mine = (t) => t.creator === ACCOUNT;
+  let selectedCreatorToken = "TV5";
+  let aiTopUpPending = false;
   const qorUnits = (t) => (t.sym === "WQOR" ? 1 : PRICE);
   const poolOf = (sym) => S.tokens.find((t) => t.sym === sym);
   const quote = (t, side, amt) => {
-    if (side === "buy") return amt * 0.997 / PRICE;
-    return amt * PRICE * 0.997;
+    const price = t && t.pool > 0 ? t.poolW / t.pool : PRICE;
+    if (side === "buy") return amt * 0.997 / price;
+    return amt * price * 0.997;
   };
   const oldQuote = (t, side, amt) => {
     // constant-product quote with the same 0.3% fee shape as the pool
@@ -463,6 +501,8 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
     if (view === "dashboard") renderDash();
     if (view === "wallet") renderWallet();
     if (view === "trade") renderTrade();
+    if (view === "creator") renderCreator();
+    if (view === "creator-detail") renderCreatorDetail();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   window.show = show;
@@ -538,8 +578,10 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
     const b = document.createElement("span"); b.className = "badge" + (t.pqc ? " good" : ""); b.textContent = t.pqc ? "PQC launch" : "Legacy"; b.style.marginLeft = "6px"; nm.append(b);
     if (mine(t)) { const m = document.createElement("span"); m.className = "badge"; m.textContent = "Your token"; m.style.marginLeft = "6px"; nm.append(m); }
     const sub = document.createElement("div"); sub.className = "tok-sub"; sub.textContent = "$" + t.sym + " · " + short(t.addr);
+    const price = document.createElement("div"); price.className = "tok-sub"; price.style.marginTop = "4px"; price.style.fontWeight = "700";
+    price.textContent = t.pool > 0 && t.poolW > 0 ? (t.poolW / t.pool).toPrecision(6) + " QOR / $" + t.sym : "Price unavailable";
     const d = document.createElement("div"); d.style.cssText = "font-size:13px;line-height:1.45;margin-top:6px;word-break:break-word"; d.textContent = t.desc;
-    meta.append(nm, sub, d);
+    meta.append(nm, sub, price, d);
     const copy = document.createElement("button"); copy.className = "icon-btn"; copy.innerHTML = COPY; copy.setAttribute("aria-label", "Copy address");
     copy.onclick = (e) => { e.stopPropagation(); toast("Address copied (demo)"); };
     row.onclick = () => { S.side = "buy"; show("trade"); $("t-token").value = t.sym; renderTrade(); };
@@ -587,6 +629,91 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
   document.querySelectorAll("#dash-tabs button").forEach((b) => b.onclick = () => { S.dashTab = b.dataset.dtab; renderDash(); });
   $("d-refresh").onclick = () => { renderDash(); toast("Up to date (demo)"); };
 
+
+  // ---- creator dashboard and liquidity walkthrough (simulation only) ----
+  function creatorTokens() { return S.tokens.filter((t) => mine(t)); }
+  function creatorRow(t) {
+    const row = document.createElement("div"); row.className = "tok-row"; row.style.cursor = "pointer";
+    row.onclick = () => { selectedCreatorToken = t.sym; show("creator-detail"); };
+    const av = document.createElement("div"); av.className = "cd-avatar"; av.textContent = (t.sym || "?")[0];
+    const meta = document.createElement("div"); meta.className = "tok-meta";
+    const nm = document.createElement("div"); nm.className = "tok-name"; nm.textContent = t.name + " ";
+    const badge = document.createElement("span"); badge.className = "badge good"; badge.textContent = (t.factory || "V4") + " launch"; nm.append(badge);
+    const sub = document.createElement("div"); sub.className = "tok-sub"; sub.textContent = "$" + t.sym + " · " + short(t.addr);
+    meta.append(nm, sub);
+    const pool = document.createElement("div"); pool.style.textAlign = "right";
+    pool.innerHTML = '<div class="tok-val"></div><div class="tok-sub">pool</div>';
+    pool.firstChild.textContent = fmt(t.poolW, 6) + " WQOR";
+    row.append(av, meta, pool); return row;
+  }
+  function renderCreator() {
+    const list = $("cr-list"); list.innerHTML = "";
+    if (!S.connected) { $("cr-sub").textContent = "Connect the sample wallet to view your tokens."; return; }
+    const rows = creatorTokens();
+    $("cr-sub").textContent = rows.length + " sample creator token" + (rows.length === 1 ? "" : "s") + " · " + short(ACCOUNT);
+    if (!rows.length) { list.innerHTML = '<div class="muted small" style="padding:14px">You have not created a token in this sample wallet.</div>'; return; }
+    rows.forEach((t) => list.append(creatorRow(t)));
+  }
+  function currentCreatorToken() { return creatorTokens().find((t) => t.sym === selectedCreatorToken) || creatorTokens()[0]; }
+  function renderCreatorDetail() {
+    const t = currentCreatorToken(); if (!t) { show("creator"); return; }
+    const price = t.pool > 0 ? t.poolW / t.pool : 0;
+    const head = $("cd-head"); head.innerHTML = "";
+    const row = document.createElement("div"); row.style.cssText = "display:flex;gap:12px;align-items:center";
+    const av = document.createElement("div"); av.className = "cd-avatar"; av.textContent = t.sym[0];
+    const txt = document.createElement("div"); txt.style.minWidth = "0";
+    txt.innerHTML = '<div class="tok-name"></div><div class="tok-sub"></div><div class="tok-desc" style="margin-top:6px"></div>';
+    txt.querySelector(".tok-name").textContent = t.name;
+    txt.querySelector(".tok-sub").textContent = "$" + t.sym + " · " + (t.factory || "V4") + " · " + short(t.addr);
+    txt.querySelector(".tok-desc").textContent = t.desc || "No description.";
+    row.append(av, txt); head.append(row);
+    const info = $("cd-info"); info.innerHTML = '<div class="lbl">Token information</div>';
+    [["Contract address", t.addr], ["Total supply", fmt(t.supply, 0) + " $" + t.sym], ["Pool", "Sample Diana pool"], ["Price", price ? price.toPrecision(6) + " QOR per $" + t.sym : "Price unavailable"]].forEach(([k,v]) => { const line = document.createElement("div"); line.className = "cd-kv"; const a = document.createElement("span"); a.className = "muted"; a.textContent = k; const b = document.createElement("strong"); b.textContent = v; line.append(a,b); info.append(line); });
+    const liq = $("cd-liq"); liq.innerHTML = '<div class="row"><div class="lbl" style="margin:0">Liquidity status</div><span class="badge good">Active · sample</span></div>';
+    [["WQOR in pool", fmt(t.poolW, 7) + " WQOR"], ["Tokens in pool", fmt(t.pool, 4) + " $" + t.sym], ["Your wallet balance", fmt(S.holdings[t.sym] || 0, 4) + " $" + t.sym]].forEach(([k,v]) => { const line = document.createElement("div"); line.className = "cd-kv"; const a = document.createElement("span"); a.className = "muted"; a.textContent = k; const b = document.createElement("strong"); b.textContent = v; line.append(a,b); liq.append(line); });
+    const acts = $("cd-actions"); acts.innerHTML = "";
+    const copy = document.createElement("button"); copy.className = "cd-action"; copy.innerHTML = "<span>Copy contract address</span><span>›</span>"; copy.onclick = () => toast("Contract address copied (demo).");
+    const trade = document.createElement("button"); trade.className = "cd-action"; trade.innerHTML = "<span>View pool and trade</span><span>›</span>"; trade.onclick = () => { S.side = "buy"; show("trade"); $("t-token").value = t.sym; renderTrade(); };
+    const add = document.createElement("button"); add.className = "cd-action"; add.innerHTML = "<span>Add liquidity</span><span>›</span>"; add.onclick = () => { $("cd-add").hidden = !$("cd-add").hidden; setupDemoAddPanel(t); };
+    acts.append(copy, trade, add);
+    $("cd-add").hidden = true;
+    $("cd-banner").textContent = "V5 creator token · This walkthrough uses sample balances and pool values. No wallet signatures or chain transactions occur.";
+  }
+  function setupDemoAddPanel(t) {
+    $("cd-add-rule").textContent = "Exact pool ratio: every QOR amount is matched against the displayed token/WQOR reserve ratio. Sample values only.";
+    $("cd-add-status").textContent = ""; $("cd-wqor").value = ""; $("cd-token-estimate").textContent = "";
+    $("cd-wqor").oninput = () => { const n = Number($("cd-wqor").value || 0); $("cd-token-estimate").textContent = n > 0 ? "Estimated token amount: " + fmt(n * t.pool / t.poolW, 4) + " $" + t.sym : ""; };
+    $("cd-add-go").onclick = () => simulateDemoLiquidity(t, Number($("cd-wqor").value || 0));
+  }
+  function prepareDemoBuy(t, shortfall) {
+    // Inverse constant-product estimate plus a cushion, prefilled on the existing Buy screen.
+    const R = t.poolW, T = t.pool, target = Math.min(shortfall, T * 0.95);
+    const raw = target > 0 && target < T ? (target * R / (T - target)) / 0.997 : 0;
+    const input = raw * 1.05;
+    S.side = "buy"; show("trade"); $("t-token").value = t.sym; $("t-amount").value = input > 0 ? input.toFixed(8) : ""; renderTrade();
+    $("t-status").textContent = input > 0 ? "Buy input prepared for the missing " + fmt(shortfall, 4) + " $" + t.sym + ". Includes a 5% sample quote cushion. Review the quote and balance. No purchase was made." : "The sample pool cannot quote enough output for this shortfall.";
+  }
+  function simulateDemoLiquidity(t, wqor) {
+    const tokenNeed = wqor * t.pool / t.poolW, balance = S.holdings[t.sym] || 0;
+    if (!(wqor > 0) || !Number.isFinite(tokenNeed)) { $("cd-add-status").textContent = "Enter a valid QOR amount."; return; }
+    if (wqor > (S.holdings.WQOR || 0)) { $("cd-add-status").textContent = "Insufficient WQOR in this sample wallet. Reduce the amount or use the Buy/Wrap flow shown in the live app."; return; }
+    if (balance < tokenNeed) {
+      const missing = tokenNeed - balance;
+      $("cd-add-status").textContent = "Insufficient $" + t.sym + ": need " + fmt(tokenNeed, 4) + ", wallet holds " + fmt(balance, 4) + ", missing " + fmt(missing, 4) + ". ";
+      const b = document.createElement("button"); b.className = "chip"; b.textContent = "Buy missing $" + t.sym; b.onclick = () => prepareDemoBuy(t, missing); $("cd-add-status").append(b); return;
+    }
+    $("cd-add-go").disabled = true;
+    $("cd-add-status").textContent = "Preflight passed. Simulating token approval, WQOR approval and pool top-up…";
+    setTimeout(() => {
+      t.pool += tokenNeed; t.poolW += wqor; S.holdings[t.sym] -= tokenNeed; S.holdings.WQOR -= wqor;
+      S.activity.unshift({ title: "Liquidity added · $" + t.sym, detail: fmt(tokenNeed, 4) + " tokens + " + fmt(wqor, 7) + " WQOR (sample)", when: "just now" });
+      renderCreatorDetail(); $("cd-add").hidden = false; setupDemoAddPanel(t); $("cd-add-status").textContent = "Liquidity top-up simulated successfully. No transaction was sent on-chain."; $("cd-add-go").disabled = false;
+    }, 850);
+  }
+  $("set-creator").onclick = () => { show("creator"); renderCreator(); };
+  $("cr-refresh").onclick = () => { renderCreator(); toast("Creator tokens refreshed (sample)."); };
+  $("cd-back").onclick = () => { show("creator"); renderCreator(); };
+
   // ---- launch ----
   function updateLimit() { $("l-count").textContent = $("l-desc").value.length + " / 280"; }
   $("l-desc").addEventListener("input", updateLimit);
@@ -632,7 +759,7 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
     const t = poolOf($("t-token").value) || S.tokens[0];
     $("p-logo").style.background = t.color; $("p-logo").textContent = t.sym[0];
     $("p-title").textContent = t.name + " · $" + t.sym;
-    $("p-price").textContent = "Demo price: " + PRICE + " QOR per token";
+    $("p-price").textContent = "Demo price: " + (t.poolW / t.pool).toPrecision(6) + " QOR per $" + t.sym;
     $("p-tok").textContent = fmt(t.pool, 0) + " $" + t.sym;
     $("p-wq").textContent = fmt(t.poolW, 2) + " WQOR";
     $("p-bal").textContent = S.connected ? fmt(S.holdings[t.sym] || 0, 0) + " $" + t.sym : "Connect your wallet";
@@ -786,6 +913,22 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
   async function aiSend(text) {
     const t = text.trim(); if (!t) return;
     bubble(t, "user");
+    if (aiTopUpPending) {
+      const rows = creatorTokens(); let chosen = null;
+      if (/^\d+$/.test(t)) chosen = rows[Number(t) - 1];
+      if (!chosen) chosen = rows.find((x) => [x.sym, x.name, x.addr].some((v) => String(v).toLowerCase() === t.toLowerCase()));
+      if (!chosen) { bubble("I could not match that to one of your listed tokens. Reply with its number, exact ticker or name.", "ai"); return; }
+      aiTopUpPending = false; selectedCreatorToken = chosen.sym; show("creator-detail");
+      $("cd-add").hidden = false; setupDemoAddPanel(chosen);
+      bubble("Selected $" + chosen.sym + ". I opened its creator details and prepared the liquidity panel. Enter the QOR amount to see the exact-ratio token requirement. This is a simulation only.", "ai"); return;
+    }
+    if (/liquidity\s+top[\s-]?up|add\s+liquidity/i.test(t)) {
+      if (!S.connected) { bubble("Connect the sample wallet first, then ask for Liquidity Top-up again.", "ai"); return; }
+      const rows = creatorTokens();
+      if (!rows.length) { bubble("This sample wallet has no creator tokens available.", "ai"); return; }
+      aiTopUpPending = true;
+      bubble("I checked the tokens created by the connected sample wallet:\n" + rows.map((x,i) => (i+1) + ". $" + x.sym + " — " + x.name).join("\n") + "\nWhich token do you want to add liquidity to? Reply with its number, ticker or exact name.", "ai"); return;
+    }
     if (/meme|idea|generate/i.test(t)) { await sleep(500); bubble(ideaCard(), "ai"); return; }
     const vm = t.match(/0x[0-9a-fA-F]{40}/);
     if (/^\s*verify\b/i.test(t) || /^0x[0-9a-fA-F]{40}$/.test(t)) {
@@ -812,7 +955,7 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
     else aiSend(c.textContent);
   });
   $("ai-attach").onclick = () => toast("Picture uploads are simulated in the demo");
-  bubble("Hi, I'm Reqo AI. I can draft a token, suggest a ticker, or verify a token's launch.", "ai");
+  bubble("Hi, I'm Reqo AI. I can draft a token, suggest a ticker, verify a launch, or guide a liquidity top-up.", "ai");
 
   // ---- settings and documents (bundled copies, cited to the repository) ----
   const REPO = "https://github.com/Collinxweb/Reqo/blob/main/";
