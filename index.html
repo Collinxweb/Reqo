@@ -2350,7 +2350,33 @@ function addCreatorTopUp(row, t) {
         token.balanceOf(wallet), wqor.balanceOf(wallet),
         token.allowance(wallet, t.pool), wqor.allowance(wallet, t.pool)
       ]);
-      if (tb < ta || wb < wa) throw new Error("Insufficient token or WQOR");
+      if (tb < ta) throw new Error("Insufficient token balance");
+
+      if (wb < wa) {
+        const need = wa - wb;
+        const native = await provider.getBalance(wallet);
+        const gasReserve = ethers.parseEther("0.05");
+
+        if (native < need + gasReserve)
+          throw new Error("Insufficient QOR for wrapping and gas");
+
+        if (!confirm(
+          "Wrap " + ethers.formatUnits(need, Number(wd)) +
+          " QOR into WQOR?\nA separate wallet confirmation is required."
+        )) return;
+
+        const wrapped = new ethers.Contract(WQOR, WQ_FULL, signer);
+        status.textContent = "Confirm QOR wrapping in your wallet…";
+
+        const deposit = await wrapped.deposit({ value: need });
+        status.textContent = "Wrapping: " + deposit.hash;
+        await deposit.wait();
+
+        if (await wqor.balanceOf(wallet) < wa)
+          throw new Error("WQOR balance not yet sufficient");
+
+        status.textContent = "QOR wrapped. Continuing…";
+      }
       if (!confirm("Top up " + t.sym + "?\nToken: " +
           ethers.formatUnits(ta, Number(td)) + "\nWQOR: " +
           ethers.formatUnits(wa, Number(wd)) +
@@ -2425,7 +2451,7 @@ async function refreshCreatorDashboard() {
 
     for (const t of rows) {
       const row = document.createElement("div");
-      addCreatorTopUp(row, t);
+
       row.style.cssText = "padding:10px 0;border-top:1px solid var(--line,#444)";
 
       const title = document.createElement("div");
@@ -2440,7 +2466,81 @@ async function refreshCreatorDashboard() {
       pool.className = "tok-sub";
       pool.textContent = "Pool: " + t.pool;
 
-      row.append(title, detail, pool);
+      const select = document.createElement("button");
+      select.type = "button";
+      select.textContent = "Manage Token";
+
+      const info = document.createElement("div");
+      info.className = "creator-detail";
+      info.hidden = true;
+      info.style.cssText =
+        "padding:16px;margin-top:12px;border:1px solid #5936a0;" +
+        "border-radius:14px;background:#17132a";
+
+      select.onclick = async () => {
+        for (const other of box.querySelectorAll(".creator-detail"))
+          other.hidden = true;
+
+        info.hidden = false;
+        info.textContent = "Loading verified pool data…";
+
+        try {
+          const v5 = await resolveV5Factory();
+          const verified = await resolveV5Token(t.addr, v5);
+
+          if (
+            !me ||
+            verified.creator.toLowerCase() !== me.toLowerCase() ||
+            verified.pool.toLowerCase() !== t.pool.toLowerCase()
+          ) throw new Error("Creator or pool verification failed");
+
+          const pc = new ethers.Contract(t.pool, REQO_TU_POOL, reader);
+          const tc = new ethers.Contract(t.addr, REQO_TU_ERC, reader);
+
+          const [tr, wr, supply, decimals] = await Promise.all([
+            pc.tokenReserve(),
+            pc.wqorReserve(),
+            tc.totalSupply(),
+            tc.decimals()
+          ]);
+
+          info.textContent = "";
+
+          const heading = document.createElement("h3");
+          heading.textContent = "Creator Dashboard · $" + t.sym;
+
+          const facts = document.createElement("div");
+          facts.style.cssText = "line-height:1.8;overflow-wrap:anywhere";
+          facts.textContent =
+            "Creator: " + verified.creator +
+            "\nToken: " + t.addr +
+            "\nPool: " + t.pool +
+            "\nTotal supply: " +
+              ethers.formatUnits(supply, Number(decimals)) +
+            "\nToken reserve: " +
+              ethers.formatUnits(tr, Number(decimals)) +
+            "\nWQOR reserve: " + ethers.formatEther(wr) +
+            "\nStatus: " + (tr > 0n && wr > 0n ? "Active" : "Unseeded");
+          facts.style.whiteSpace = "pre-line";
+
+          const copy = document.createElement("button");
+          copy.type = "button";
+          copy.textContent = "Copy Contract Address";
+          copy.onclick = async () => {
+            await navigator.clipboard.writeText(t.addr);
+            copy.textContent = "Copied";
+          };
+
+          info.append(heading, facts, copy);
+          addCreatorTopUp(info, t);
+        } catch (e) {
+          info.textContent = "Unable to verify token: " + errText(e);
+        }
+      };
+
+      // Move the existing top-up controls into the selected-token view.
+      row.querySelectorAll("input,button").forEach(el => el.remove());
+      row.append(title, detail, pool, select, info);
       box.append(row);
     }
   } catch (e) {
