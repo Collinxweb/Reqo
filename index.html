@@ -664,8 +664,8 @@ async function prepareAITopUp(text) {
       throw new Error("Connected wallet is not the token creator.");
 
     const pool = new ethers.Contract(t.pool, POOL_ABI, reader);
-    const token = new ethers.Contract(t.addr, TOK_META, reader);
-    const wrapped = new ethers.Contract(WQOR, TOK_META, reader);
+    const token = new ethers.Contract(t.addr, ["function balanceOf(address) view returns (uint256)", "function decimals() view returns (uint8)"], reader);
+    const wrapped = new ethers.Contract(WQOR, ["function balanceOf(address) view returns (uint256)", "function decimals() view returns (uint8)"], reader);
 
     const [tr, wr, tb, wb, td, wd] = await Promise.all([
       pool.tokenReserve(), pool.wqorReserve(),
