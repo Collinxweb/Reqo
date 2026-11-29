@@ -1212,11 +1212,61 @@ $("dlg-sign").onclick = async () => {
     try {
       await reader.call({ to: PQC_KEY_STATUS, data: keyIface.encodeFunctionData("pqcKeyStatus", [addr]) });
     } catch (e) { throw new Error("step A, key status call: " + rpcErr(e)); }
-    let verifyRaw;
+    // Compare the native REST key with the EVM precompile key.
+    let restKey;
     try {
-      verifyRaw = await reader.call({ to: "0x0000000000000000000000000000000000000a01", data: pqcIface.encodeFunctionData("pqcVerify", [registeredKey, pqSig, fullMsg]) });
-    } catch (e) { throw new Error("step B, signature check call: " + rpcErr(e)); }
-    if (!pqcIface.decodeFunctionResult("pqcVerify", verifyRaw)[0]) throw new Error("step B: the chain rejects this signature for this request");
+      const kr = await fetch(API + "/qorechain/pqc/v1/account/" + encodeURIComponent(qorNative));
+      const kj = await kr.json();
+      if (!kr.ok || !kj.found || !kj.account || !kj.account.public_key) {
+        throw new Error("registered native key record unavailable");
+      }
+      restKey = Uint8Array.from(atob(kj.account.public_key), c => c.charCodeAt(0));
+    } catch (e) {
+      throw new Error("step B key comparison could not read native key: " + errText(e));
+    }
+
+    const evmKeyHex = ethers.hexlify(registeredKey).toLowerCase();
+    const restKeyHex = ethers.hexlify(restKey).toLowerCase();
+    const keyMatches = evmKeyHex === restKeyHex;
+
+    if (!keyMatches) {
+      throw new Error(
+        "step B KEY MISMATCH: QoreX native key and Diana EVM key differ. " +
+        "Native bytes=" + restKey.length +
+        ", EVM bytes=" + ethers.getBytes(registeredKey).length +
+        ", native hash=" + ethers.keccak256(restKey) +
+        ", EVM hash=" + ethers.keccak256(registeredKey)
+      );
+    }
+
+    // Test both message representations without another signature.
+    const checkPqcMessage = async (message) => {
+      const raw = await reader.call({
+        to: "0x0000000000000000000000000000000000000a01",
+        data: pqcIface.encodeFunctionData("pqcVerify", [registeredKey, pqSig, message])
+      });
+      return pqcIface.decodeFunctionResult("pqcVerify", raw)[0];
+    };
+
+    let prefixedValid;
+    let payloadValid;
+    try {
+      prefixedValid = await checkPqcMessage(fullMsg);
+      payloadValid = await checkPqcMessage(data);
+    } catch (e) {
+      throw new Error("step B precompile diagnostic call failed: " + rpcErr(e));
+    }
+
+    if (!prefixedValid) {
+      throw new Error(
+        "step B diagnostic: registered keys MATCH; signature length=" +
+        pqSigLength +
+        "; prefixed message accepted=" + prefixedValid +
+        "; unprefixed payload accepted=" + payloadValid +
+        "; message hash=" + ethers.keccak256(fullMsg) +
+        "; signature hash=" + ethers.keccak256(pqSig)
+      );
+    }
     const preBal = await wq.balanceOf(addr);
     const preAllowance = await wq.allowance(addr, FACTORY_V5);
 
