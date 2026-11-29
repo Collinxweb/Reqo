@@ -643,9 +643,76 @@ async function applyDraft(d) {
   chat.scrollTop = chat.scrollHeight;
 }
 
+
+async function prepareAITopUp(text) {
+  if (!/\b(?:top[\s-]?up|add liquidity)\b/i.test(text)) return false;
+
+  addMsg("user", text);
+  $("ai-input").value = "";
+
+  try {
+    const match = text.match(/0x[a-fA-F0-9]{40}/);
+    if (!match) throw new Error("Include the token contract address.");
+    if (!me) throw new Error("Connect the creator wallet first.");
+
+    await renderCreator();
+    const t = creatorList.find(
+      x => x.addr.toLowerCase() === match[0].toLowerCase()
+    );
+    if (!t) throw new Error("Token not found in your V5 creator dashboard.");
+    if (t.creator.toLowerCase() !== me.toLowerCase())
+      throw new Error("Connected wallet is not the token creator.");
+
+    const pool = new ethers.Contract(t.pool, POOL_ABI, reader);
+    const token = new ethers.Contract(t.addr, TOK_META, reader);
+    const wrapped = new ethers.Contract(WQOR, TOK_META, reader);
+
+    const [tr, wr, tb, wb, td, wd] = await Promise.all([
+      pool.tokenReserve(), pool.wqorReserve(),
+      token.balanceOf(me), wrapped.balanceOf(me),
+      token.decimals(), wrapped.decimals()
+    ]);
+
+    if (tr <= 0n || wr <= 0n) throw new Error("Pool is not seeded.");
+
+    const g = gcd(tr, wr);
+    const unitT = tr / g, unitW = wr / g;
+    const lots = tb / unitT < wb / unitW ? tb / unitT : wb / unitW;
+
+    if (lots === 0n) {
+      throw new Error(
+        "Smallest exact pair: " +
+        ethers.formatUnits(unitT, Number(td)) + " $" + t.sym +
+        " + " + ethers.formatUnits(unitW, Number(wd)) + " WQOR. " +
+        "Wallet holds " +
+        ethers.formatUnits(tb, Number(td)) + " $" + t.sym +
+        " and " + ethers.formatUnits(wb, Number(wd)) + " WQOR."
+      );
+    }
+
+    openCreatorDetail(t);
+    const input = $("cd-wqor");
+    if (!input) throw new Error("Creator top-up input unavailable.");
+
+    input.value = ethers.formatUnits(lots * unitW, Number(wd));
+
+    addMsg("ai",
+      "Prepared exact-ratio top-up for $" + t.sym +
+      ". WQOR: " + input.value +
+      "; tokens: " +
+      ethers.formatUnits(lots * unitT, Number(td)) +
+      ". Review the creator panel. No transaction was sent."
+    );
+  } catch (e) {
+    addMsg("ai", "Top-up preparation failed: " + errText(e));
+  }
+  return true;
+}
+
 async function sendAI() {
   const text = $("ai-input").value.trim();
   if (!text) return;
+  if (await prepareAITopUp(text)) return;
   if (await chainVerify(text)) { $("ai-input").value = ""; return; }
   $("ai-input").value = "";
   addMsg("user", text);
