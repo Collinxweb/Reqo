@@ -684,13 +684,21 @@ async function prepareAITopUp(text) {
       ? tb / unitT : available / unitW;
 
     if (lots === 0n) {
+      const tokenShort = tb < unitT;
+      const quoteShort = available < unitW;
+      const missing = [
+        ...(tokenShort ? ["$" + t.sym + " balance"] : []),
+        ...(quoteShort ? ["WQOR/native QOR balance"] : [])
+      ].join(" and ");
+
       throw new Error(
-        "Smallest exact pair: " +
+        "Insufficient " + missing + ". Smallest exact pair: " +
         ethers.formatUnits(unitT, Number(td)) + " $" + t.sym +
         " + " + ethers.formatUnits(unitW, Number(wd)) + " WQOR. " +
-        "Wallet holds " +
-        ethers.formatUnits(tb, Number(td)) + " $" + t.sym +
-        " and " + ethers.formatUnits(wb, Number(wd)) + " WQOR."
+        "Wallet: " + ethers.formatUnits(tb, Number(td)) + " $" + t.sym +
+        ", " + ethers.formatUnits(wb, Number(wd)) + " WQOR, " +
+        ethers.formatEther(native) + " native QOR. " +
+        "Gas reserve: 0.1 QOR."
       );
     }
 
