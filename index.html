@@ -372,7 +372,7 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
           <div class="msg ai">Try: "A frog coin called Croak with 1 million supply, for people who love ponds."</div>
         </div>
         <div>
-          <div id="ai-chips"><button class="chip">Generate a meme idea</button><button class="chip">Suggest a ticker</button><button class="chip">Write a description</button><button class="chip">Buy a token</button><button class="chip">Sell a token</button><button class="chip" data-fill="verify 0x">Verify a token</button></div>
+          <div id="ai-chips"><button class="chip">Generate a meme idea</button><button class="chip">Suggest a ticker</button><button class="chip">Write a description</button><button class="chip">Buy a token</button><button class="chip">Sell a token</button><button class="chip">Liquidity Top-up</button><button class="chip" data-fill="verify 0x">Verify a token</button></div>
           <div class="attach" id="ai-attach" hidden><img id="ai-thumb" alt=""><span id="ai-attach-name"></span><button class="chip" id="ai-remove" style="margin:0">Remove</button></div>
           <div class="composer">
             <label class="round" title="Attach an image">
@@ -645,26 +645,80 @@ async function applyDraft(d) {
 }
 
 
+let aiTopUpPending = false;
+
 async function prepareAITopUp(text) {
-  if (!/\b(?:top[\s-]?up|add liquidity)\b/i.test(text)) return false;
+  const isRequest = /\b(?:top[\s-]?up|add\s+liquidity|liquidity\s+top[\s-]?up)\b/i.test(text);
+  if (!aiTopUpPending && !isRequest) return false;
 
   addMsg("user", text);
   $("ai-input").value = "";
 
   try {
-    const match = text.match(/0x[a-fA-F0-9]{40}/);
-    if (!match) throw new Error("Include the token contract address.");
-    if (!me) throw new Error("Connect the creator wallet first.");
+    if (!me) {
+      aiTopUpPending = false;
+      throw new Error("Connect the creator wallet first.");
+    }
 
     await renderCreator();
-    const t = creatorList.find(
-      x => x.addr.toLowerCase() === match[0].toLowerCase()
-    );
-    if (!t) throw new Error("Token not found in your V5 creator dashboard.");
+
+    if (!creatorList.length) {
+      aiTopUpPending = false;
+      throw new Error("This connected wallet has no V5 tokens available for liquidity top-up.");
+    }
+
+    let t = null;
+
+    if (!aiTopUpPending) {
+      aiTopUpPending = true;
+      const choices = creatorList.map((x, i) =>
+        (i + 1) + ". $" + x.sym + " — " + x.name + " (" + short(x.addr) + ")"
+      ).join("\n");
+
+      addMsg("ai",
+        "Which of your listed tokens do you want to add liquidity to?\n" +
+        choices +
+        "\n\nReply with its number, exact ticker, name, or contract address. " +
+        "I'll prepare the exact-ratio top-up for your review. No transaction will be sent."
+      );
+      return true;
+    }
+
+    const answer = text.trim();
+
+    if (/^\d+$/.test(answer)) {
+      const index = Number(answer) - 1;
+      if (index >= 0 && index < creatorList.length) t = creatorList[index];
+    }
+
+    if (!t) {
+      const normalized = answer.toLowerCase();
+      const matches = creatorList.filter(x =>
+        [x.sym, x.name, x.addr].some(
+          value => String(value).toLowerCase() === normalized
+        )
+      );
+      if (matches.length === 1) t = matches[0];
+    }
+
+    if (!t) {
+      const choices = creatorList.map((x, i) =>
+        (i + 1) + ". $" + x.sym + " — " + x.name
+      ).join("\n");
+
+      addMsg("ai",
+        "I couldn't match that to one of your listed tokens. " +
+        "Choose a number or enter the exact ticker/name:\n" + choices
+      );
+      return true;
+    }
+
+    aiTopUpPending = false;
+
     if (t.creator.toLowerCase() !== me.toLowerCase())
       throw new Error("Connected wallet is not the token creator.");
 
-    const pool = new ethers.Contract(t.pool, POOL_ABI, reader);
+const pool = new ethers.Contract(t.pool, POOL_ABI, reader);
     const token = new ethers.Contract(t.addr, ["function balanceOf(address) view returns (uint256)", "function decimals() view returns (uint8)"], reader);
     const wrapped = new ethers.Contract(WQOR, ["function balanceOf(address) view returns (uint256)", "function decimals() view returns (uint8)"], reader);
 
@@ -1669,7 +1723,12 @@ function dashRow(r) {
   const d = document.createElement("div");
   d.style.cssText = "font-size:13px;line-height:1.45;margin-top:6px;word-break:break-word";
   d.textContent = r.desc || "No description.";
-  meta.append(nm, sym, d);
+  const price = document.createElement("div");
+  price.className = "tok-sub";
+  price.style.marginTop = "4px";
+  price.style.fontWeight = "700";
+  price.textContent = r.price ? r.price + " QOR / $" + r.symbol : "Price unavailable";
+  meta.append(nm, sym, price, d);
   const copy = document.createElement("button"); copy.className = "icon-btn";
   copy.setAttribute("aria-label", "Copy address"); copy.innerHTML = COPY_SVG;
   copy.onclick = (ev) => {
@@ -1710,7 +1769,22 @@ async function renderDashboard() {
       const [symbol, name, desc, creator] = await Promise.all([
         c.symbol(), c.name(), c.description().catch(() => ""), c.creator().catch(() => ethers.ZeroAddress)
       ]);
-      return { addr: t.addr, symbol, name, desc: desc.replace(/\s*img:\S+/, "").trim(), img: imgFrom(desc), pqc: t.factory === FACTORY_V4 || t.factory === FACTORY_V5,
+      let price = null;
+      if (t.pool && t.pool !== ethers.ZeroAddress) {
+        try {
+          const pool = new ethers.Contract(t.pool, POOL_ABI, reader);
+          const [tr, wr] = await Promise.all([
+            pool.tokenReserve(), pool.wqorReserve()
+          ]);
+          if (tr > 0n && wr > 0n) {
+            const value = Number(ethers.formatUnits(wr, 18)) /
+              Number(ethers.formatUnits(tr, 18));
+            if (Number.isFinite(value) && value > 0)
+              price = value.toPrecision(6);
+          }
+        } catch (e) {}
+      }
+      return { addr: t.addr, symbol, name, desc: desc.replace(/\s*img:\S+/, "").trim(), img: imgFrom(desc), price, pqc: t.factory === FACTORY_V4 || t.factory === FACTORY_V5,
                mine: !!me && creator.toLowerCase() === me.toLowerCase() };
     }));
     const shown = dashTab === "launches" ? rows.filter((r) => r.mine) : rows;
@@ -2030,9 +2104,87 @@ function setupAddPanel(t) {
   $("cd-add-go").onclick = () => addLiquidity(t);
   $("cd-add-status").textContent = "";
 }
+async function prepareBuyForTokenShortfall(t, shortfall, button) {
+  button.disabled = true;
+  try {
+    const pool = new ethers.Contract(t.pool, POOL_ABI, reader);
+    let low = 0n;
+    let high = ethers.parseEther("1");
+    let bracketed = false;
+
+    for (let i = 0; i < 128; i++) {
+      try {
+        const out = await pool.quoteOut(true, high);
+        if (out >= shortfall) {
+          bracketed = true;
+          break;
+        }
+        low = high;
+        high *= 2n;
+      } catch (e) {
+        bracketed = true;
+        break;
+      }
+    }
+
+    if (!bracketed)
+      throw new Error("Could not find a valid Buy quote for the missing token amount.");
+
+    for (let i = 0; i < 256 && high - low > 1n; i++) {
+      const mid = (low + high) / 2n;
+      try {
+        const out = await pool.quoteOut(true, mid);
+        if (out >= shortfall) high = mid;
+        else low = mid;
+      } catch (e) {
+        high = mid;
+      }
+    }
+
+    const minimumInputQuote = await pool.quoteOut(true, high);
+    if (minimumInputQuote < shortfall)
+      throw new Error("The pool cannot currently quote enough tokens to cover the shortfall.");
+
+    const bufferedInput = (high * 105n + 99n) / 100n;
+    const bufferedQuote = await pool.quoteOut(true, bufferedInput);
+    if (bufferedQuote < shortfall)
+      throw new Error("Could not verify the buffered Buy amount.");
+
+    await loadTradeTokens();
+
+    const index = tradeTokens.findIndex(
+      x => x.addr.toLowerCase() === t.addr.toLowerCase()
+    );
+    if (index < 0)
+      throw new Error("This token is not currently available on the Trade page.");
+
+    tradeSide = "buy";
+    $("t-buy").classList.add("on");
+    $("t-sell").classList.remove("on");
+    $("t-token").value = String(index);
+    $("t-amount").value = ethers.formatUnits(bufferedInput, 18);
+    $("t-status").textContent = "";
+
+    show("trade");
+    await refreshTrade();
+
+    tradeStatus(
+      "Buy amount prepared for the missing " + fmtUnits(shortfall) +
+      " $" + t.sym + ". The QOR input includes a 5% quote cushion. " +
+      "Review the live quote, minimum received and wallet balance before signing. " +
+      "No purchase was made."
+    );
+  } catch (e) {
+    toast("Could not prepare Buy: " + errText(e));
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function addLiquidity(t) {
   const status = $("cd-add-status");
   status.textContent = "";
+  let tokenShortfall = 0n;
   try {
     const wqorIn = ethers.parseUnits($("cd-wqor").value.trim() || "0", 18);
     if (wqorIn <= 0n) throw new Error("Enter a WQOR amount.");
@@ -2062,6 +2214,7 @@ async function addLiquidity(t) {
     );
     const tokenBal = await balanceReader.balanceOf(who);
     if (tokenBal < tokenIn) {
+      tokenShortfall = tokenIn - tokenBal;
       throw new Error(
         "Insufficient $" + t.sym + ": need " + fmtUnits(tokenIn) +
         ", wallet holds " + fmtUnits(tokenBal) + "."
@@ -2108,6 +2261,16 @@ async function addLiquidity(t) {
   } catch (e) {
     hideLoader();
     status.textContent = errText(e);
+
+    if (tokenShortfall > 0n) {
+      const buy = document.createElement("button");
+      buy.type = "button";
+      buy.className = "chip";
+      buy.style.marginTop = "8px";
+      buy.textContent = "Buy missing $" + t.sym;
+      buy.onclick = () => prepareBuyForTokenShortfall(t, tokenShortfall, buy);
+      status.append(document.createTextNode(" "), buy);
+    }
   }
 }
 function openCreatorDetail(t) {
