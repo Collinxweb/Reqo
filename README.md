@@ -15,15 +15,15 @@
 
 ## Scope
 
-PQC authorization applies to launches through MemeFactoryV4 only; the deployed MemeFactoryV3 remains capable of creating tokens without the PQC authorization check.
+PQC authorization applies to launches through MemeFactoryV5. The deployed MemeFactoryV3 and MemeFactoryV4 remain separate legacy factories; V3 does not enforce the V5 authorization check.
 
-Reqo does not claim that the whole launch ecosystem is post-quantum gated. Legacy V3 tokens are labelled in the app.
+Reqo does not claim that the whole launch ecosystem is post-quantum gated. Legacy tokens are labelled in the app.
 
 ## Why QoreChain
 
 - **Native PQC precompiles.** The launch gate calls `pqcVerify` (ML-DSA-87) and `pqcKeyStatus` (registered key and possession proof) at QoreChain's built-in addresses.
 - **QoreX wallet.** The creator signs the request with the account's ML-DSA-87 key through QoreX. MetaMask cannot produce this signature, so launches are disabled there.
-- **V4 authorization flow.** The signed message is built on-chain from the request fields, so the signer approves exactly what is created.
+- **V5 authorization flow.** The signed message is built on-chain from the request fields, so the signer approves exactly what is created.
 
 ## Recorded Diana results (user-supplied, 26 November 2026, not reproduced by the agent)
 
@@ -51,41 +51,44 @@ Demo video: UNVERIFIED. Add the link once recorded. The simulated walkthrough is
 
 ## Architecture
 
-Source: `index.html`. Launch path: the review's Sign button (`dlg-sign` handler) calls `createToken` on MemeFactoryV4 only. Trade and wallet reads use both factories, labelling V3 tokens "Legacy, no PQC check". The V3 factory has no write path in the app.
+The current frontend launches through MemeFactoryV5 using QoreX.
+V5 checks the creator's registered, possession-proven ML-DSA-87 key
+and verifies the signed request through QoreChain precompiles.
 
-```
-Browser (index.html) ──► QoreX wallet ──► signs request (off-chain key)
-      │                       │
-      │ reads                 │ submits transactions
-      ▼                       ▼
-QoreChain RPC ──► MemeFactoryV4 ──► pqcKeyStatus / pqcVerify (precompiles)
-                       │
-                       ├──► MemeTokenV3 + PoolV3 (per token)
-                       └──► WQOR (wrapped QOR, seed and trades)
+V5 creates a MemeTokenV3 and PoolV5, seeds liquidity, and registers
+the ticker in its factory-owned ReqoV5Registry. V5 trading is enabled
+in the frontend. V3 and V4 remain separate deployed legacy factories.
 
-MemeFactoryV3 (legacy) ──► creates tokens without the PQC check
-```
+Browser → QoreX → signed request → MemeFactoryV5
+MemeFactoryV5 → pqcKeyStatus / pqcVerify
+MemeFactoryV5 → MemeTokenV3 + PoolV5 + ReqoV5Registry
 
-Off-chain: the static front end and the wallet. On-chain enforcement: the V4 factory's checks. The V3 factory is on-chain and not gated.
+The V5 authorization gate does not protect V3 or V4 factories.
 
 ## Contracts
 
-| Contract | Address | Purpose | Version | Explorer |
-|---|---|---|---|---|
-| WQOR | `0xF78c2cC7dc1B9ae52403868dD2097732Abfca665` | Wrapped QOR for seeds and trades | Diana | UNVERIFIED |
-| MemeFactoryV4 | `0xcD9eAC95a40FC237a634BB792bE44e899B9d0F57` | PQC-gated launches | v4 | UNVERIFIED |
-| MemeFactoryV3 | `0x65353cD68F5f0E3e6FD3c578f1215E36dA25Ed8f` | Legacy launches, no PQC check | v3 | UNVERIFIED |
+| Contract | Address | Status |
+|---|---|---|
+| WQOR | `0xF78c2cC7dc1B9ae52403868dD2097732Abfca665` | Diana; UNVERIFIED |
+| MemeFactoryV5 | `0x3e5a6f7461765528bd51a0901666db0179eff869` | Configured frontend address; bytecode UNVERIFIED |
+| MemeFactoryV4 | `0xcD9eAC95a40FC237a634BB792bE44e899B9D0F57` | Legacy; UNVERIFIED |
+| MemeFactoryV3 | `0x65353cD68F5f0E3e6FD3c578f1215E36dA25Ed8f` | Legacy; UNVERIFIED |
 
-Deployed bytecode matching the source in this repository is not verified.
+The V5 registry is created by the factory constructor. Its deployed
+address and source-to-bytecode equivalence remain UNVERIFIED.
 
 ## Security model
 
-- **Signed fields:** domain tag, chain ID, factory address, creator, nonce, deadline, name, symbol, supply and description hash. The contract builds the message itself.
-- **Nonce and deadline:** a nonce can be used once per creator, and expired requests revert.
-- **Key checks:** the creator's key must be registered, algorithm 1, possession proven, and equal to the submitted key.
-- **Fail closed:** a failed precompile call or malformed result reverts.
-- **Precompile trust:** correctness of `pqcVerify` and `pqcKeyStatus` is an assumption, checked only against the recorded results above.
-- **V3 bypass:** open on-chain. Mitigated in the app by legacy labels. See the QCAI stage 1 report.
+- Signed fields: domain tag, chain ID, factory address, creator,
+  nonce, deadline, name, symbol, supply and description hash.
+- Nonces are scoped to the creator; expired requests revert.
+- V5 requires a registered, possession-proven algorithm-1 key
+  matching the submitted public key.
+- Precompile call failures or malformed results revert.
+- V5 enforces unique uppercase alphanumeric tickers in its registry.
+- V3 and V4 remain separate legacy authorization surfaces.
+- Precompile correctness and deployed bytecode equivalence remain
+  trust assumptions, not independently verified.
 
 ## Test evidence
 
@@ -99,10 +102,12 @@ The agent did not run these tests. Reproduce with `forge test` (see Local setup)
 
 ## Known limitations
 
-- **V3 authorization bypass (F-01).** Cannot be removed on-chain without a new deployment.
-- **Duplicate tickers (F-02).** The Reqo launch flow blocks a ticker already used by any token from either factory. The contracts do not enforce this: MemeFactoryV4 and the V3 factory accept duplicate tickers when called directly, so this is an app-level control only.
-- **Bytecode equivalence.** Not verified.
-- **Audit status.** The QCAI stage 1 document is a source review. It is not a completed independent audit, and stage 2 is pending.
+- Legacy V3/V4 factories remain callable independently of V5.
+- V5 registry uniqueness applies to V5, not legacy factories.
+- V5 test files exist, but their passing status is UNVERIFIED.
+- The recorded V4 launch is historical evidence, not V5 evidence.
+- The QCAI stage 1 document is a source review, not an independent
+  completed audit. Stage 2 remains pending.
 
 ## Local setup
 
