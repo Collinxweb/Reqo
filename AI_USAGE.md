@@ -37,3 +37,28 @@ Safeguards:
 ## 4. Data sent to the AI provider
 
 Only the chat text the user types, and a note that an image is attached. No wallet addresses, balances or keys are sent to Groq.
+
+## 5. QCAI Phase 2 review
+
+AI assistance was used to organize the Phase 2 security review and
+summarize the local build and test evidence. The developer executed
+the commands and reviewed the results.
+
+The reviewed source commit was
+`c3e20e5a332a98eb538ecce62180af372d75020b` on `v5-build`.
+
+The local build succeeded and 84 tests passed across 9 suites, with
+zero failures or skips. The local Termux compiler was Solidity 0.8.35,
+while the repository specifies 0.8.24.
+
+The review covered V5 launch authorization, registry restrictions,
+liquidity controls, signed swaps and legacy contract boundaries.
+
+The V5 tests mock PQC precompiles. They do not establish complete
+live-chain V5 verification, exact compiler reproducibility, or an
+independent security audit. No new exploitable vulnerability was
+demonstrated in the reviewed V5 paths; this is not a guarantee that
+the contracts are vulnerability-free.
+
+See `docs/QCAI_PHASE2_AUDIT.md` for the detailed scope, evidence,
+remaining test gaps and residual risks.
