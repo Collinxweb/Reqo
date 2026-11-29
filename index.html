@@ -299,6 +299,21 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
       <div class="row"><div><div class="tok-name">QoreX wallet</div><div class="tok-sub" id="set-wallet">Not connected</div></div><span class="muted small" id="set-wallet-action">Connect in header</span></div>
     </div>
 
+    <div class="lbl">Creator dashboard</div>
+    <div class="card" style="padding:14px">
+      <div class="row">
+        <div>
+          <div class="tok-name">My V5 tokens</div>
+          <div class="tok-sub">Verified on Diana testnet</div>
+        </div>
+        <button class="chip" id="creator-refresh">Refresh</button>
+      </div>
+      <div id="creator-list" class="small muted"
+           style="margin-top:12px">
+        Connect your wallet to view your tokens.
+      </div>
+    </div>
+
     <div class="lbl">Preferences</div>
     <div class="card" style="padding:0">
       <button class="set-row" id="set-theme"><div><div class="tok-name">Appearance</div><div class="tok-sub">Interface theme</div></div><span id="set-theme-val" class="muted small"></span></button>
@@ -2275,6 +2290,75 @@ async function refreshSettings() {
     $("set-auth-val").textContent = registered && Number(algId) === 1 && proven ? "Registered" : "Not registered";
   } catch (e) { $("set-auth-val").textContent = "Unavailable"; }
 }
+let creatorLoadId = 0;
+
+async function refreshCreatorDashboard() {
+  const id = ++creatorLoadId;
+  const box = $("creator-list");
+  const wallet = me;
+
+  if (!wallet) {
+    box.textContent = "Connect your wallet to view your tokens.";
+    return;
+  }
+
+  box.textContent = "Verifying V5 tokens...";
+
+  try {
+    const v5 = await resolveV5Factory();
+    const n = Number(await v5.fac.tokenCount());
+    if (!Number.isSafeInteger(n) || n < 0 || n > 10000)
+      throw new Error("Invalid V5 token count");
+
+    const verified = [];
+    for (let i = 0; i < n; i++) {
+      const addr = await v5.fac.tokens(i);
+      verified.push(await resolveV5Token(addr, v5));
+    }
+
+    if (id !== creatorLoadId || me !== wallet) return;
+
+    const rows = verified.filter(t =>
+      t.factory.toLowerCase() === FACTORY_V5.toLowerCase() &&
+      t.creator &&
+      t.creator.toLowerCase() === wallet.toLowerCase()
+    );
+
+    box.textContent = "";
+
+    if (!rows.length) {
+      box.textContent = "No verified V5 tokens created by this wallet.";
+      return;
+    }
+
+    for (const t of rows) {
+      const row = document.createElement("div");
+      row.style.cssText = "padding:10px 0;border-top:1px solid var(--line,#444)";
+
+      const title = document.createElement("div");
+      title.className = "tok-name";
+      title.textContent = "$" + t.sym + " · " + t.name;
+
+      const detail = document.createElement("div");
+      detail.className = "tok-sub";
+      detail.textContent = "Token: " + t.addr;
+
+      const pool = document.createElement("div");
+      pool.className = "tok-sub";
+      pool.textContent = "Pool: " + t.pool;
+
+      row.append(title, detail, pool);
+      box.append(row);
+    }
+  } catch (e) {
+    if (id === creatorLoadId) {
+      box.textContent = "Verification unavailable: " + errText(e);
+    }
+  }
+}
+
+$("creator-refresh").onclick = refreshCreatorDashboard;
+
 $("set-theme").onclick = () => { $("themeBtn").click(); setTimeout(setThemeLabel, 60); };
 $("set-auth").onclick = refreshSettings;
 document.querySelectorAll("[data-doc]").forEach((b) => b.onclick = () => {
