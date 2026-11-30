@@ -143,6 +143,23 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
 .cd-kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid rgba(128,128,128,.2)}
 .cd-kv:last-child{border-bottom:0}
 .cd-action{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 14px;border-radius:14px;border:1px solid rgba(128,128,128,.25);background:none;color:inherit;font:inherit;cursor:pointer}
+
+/* Reqo AI liquidity banner */
+.liq-art{position:relative;width:112px;flex:0 0 112px;height:100px}
+.liq-logo{position:absolute;right:0;top:0;width:42px;height:42px;border-radius:12px}
+.liq-avatars{position:absolute;left:0;bottom:8px;display:flex;align-items:center}
+.liq-avatars span{width:40px;height:40px;border-radius:50%;display:grid;
+place-items:center;border:3px solid #171b20;font-size:10px;font-weight:900;
+color:#101410;background:#c6ff1a;box-shadow:0 0 14px rgba(198,255,26,.22)}
+.liq-avatars span+span{margin-left:-10px}
+.liq-avatars span:nth-child(2){background:#ffae86}
+.liq-avatars span:nth-child(3){background:#70d6b1}
+@media(max-width:420px){
+  .liq-art{width:86px;flex-basis:86px}
+  .liq-avatars span{width:32px;height:32px;font-size:8px}
+  .liq-logo{width:34px;height:34px}
+}
+
 </style>
 </head>
 <body>
@@ -221,7 +238,24 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
         </div>
         <img src="logo.png" alt="" class="slide-logo">
       </div>
-      <div class="slide-dots"><span class="on"></span><span></span><span></span></div>
+      
+      <div class="slide" data-go="liquidity-ai">
+        <div class="slide-text">
+          <div class="slide-kicker">Reqo AI · Liquidity</div>
+          <div class="slide-title">Add liquidity</div>
+          <div class="slide-sub">Top up your token pool with guided assistance.</div>
+          <button class="slide-btn">Add liquidity</button>
+        </div>
+        <div class="liq-art" aria-hidden="true">
+          <img src="logo.png" class="liq-logo" alt="">
+          <div class="liq-avatars">
+            <span title="NAPN">$NAPN</span>
+            <span title="CROAK">CROAK</span>
+            <span title="QOR">QOR</span>
+          </div>
+        </div>
+      </div>
+<div class="slide-dots"><span class="on"></span><span></span><span></span><span></span></div>
     </div>
     <div class="seg" id="dash-tabs" style="margin:12px 0"><button class="on" data-dtab="tokens">Tokens</button><button data-dtab="launches">Launches</button><button data-dtab="activity">Activity</button></div>
     <div class="card" style="padding:14px">
@@ -2025,7 +2059,16 @@ function showSlide(i) {
   sl.forEach((x, k) => x.classList.toggle("active", k === slideIdx));
   document.querySelectorAll(".slide-dots span").forEach((d, k) => d.classList.toggle("on", k === slideIdx));
 }
-document.querySelectorAll(".slide").forEach((sl) => sl.onclick = () => show(sl.dataset.go));
+document.querySelectorAll(".slide").forEach((sl) => sl.onclick = () => {
+  if (sl.dataset.go === "liquidity-ai") {
+    show("ai");
+    $("ai-input").value = "Liquidity Top-up";
+    $("ai-input").focus();
+    $("ai-send").click();
+    return;
+  }
+  show(sl.dataset.go);
+});
 setInterval(() => showSlide(slideIdx + 1), 5000);
 
 // ---- Live documentation: fetched from the public repository when opened ----
