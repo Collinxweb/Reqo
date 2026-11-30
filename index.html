@@ -1844,6 +1844,7 @@ function withLoader(id, text) {
   if (!orig) return;
   el.onclick = async (e) => { showLoader(text); try { return await orig(e); } finally { hideLoader(); } };
 }
+withLoader("l-review", "Checking launch, account and token details...");
 withLoader("connectBtn", "Connecting QoreX...");
 withLoader("t-go", "Trading on Diana...");
 withLoader("snd-go", "Sending...");
