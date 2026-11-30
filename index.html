@@ -476,6 +476,33 @@ const COPY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const FACTORY_V3 = "0x65353cD68F5f0E3e6FD3c578f1215E36dA25Ed8f";
 const FACTORY_V4 = "0xcD9eAC95a40FC237a634BB792bE44e899B9d0F57";
 const FACTORY_V5 = "0x3e5a6f7461765528bd51a0901666db0179eff869";
+const FAC_V5 = [
+  "function registry() view returns (address)",
+  "function wqor() view returns (address)",
+  "function tokenCount() view returns (uint256)",
+  "function tokens(uint256) view returns (address)",
+  "function poolOf(address) view returns (address)",
+  "function creatorOf(address) view returns (address)",
+  "function messageFor(address,uint256,uint256,string,string,uint256,string) view returns (bytes)",
+  "function createToken(string,string,uint256,string,uint256,uint256,bytes,bytes) returns (address)",
+  "event TokenCreated(address indexed token,address indexed pool,address indexed creator,string name,string symbol,uint256 supply)"
+];
+
+const REGISTRY_V5_ABI = [
+  "function factory() view returns (address)",
+  "function tickerKey(string) view returns (bytes32)",
+  "function tokenByTicker(bytes32) view returns (address)",
+  "function poolOf(address) view returns (address)",
+  "function creatorOf(address) view returns (address)"
+];
+
+const POOL_V5_ABI = [
+  "function token() view returns (address)",
+  "function wqor() view returns (address)",
+  "function creator() view returns (address)"
+];
+
+
 const FACTORY_LIST = [FACTORY_V3, FACTORY_V4, FACTORY_V5];
 const PQC_KEY_STATUS = "0x0000000000000000000000000000000000000a02";
 const FAC_V4 = [
@@ -1104,6 +1131,50 @@ async function readiness() {
   return { ok: open && enough, text: "Account " + qorAddress(me) + ": " + (winErr ? "could not check the window (" + winErr + "). Try again in a moment." : viaQoreX ? "QoreX opens the window inside its approval." : open ? "window open." : "no open window for this account. Open the window in QoreX for this account, then tap Review launch again.") + " " + (enough ? "Balance ok." : "Needs about 10.5 QOR; get test QOR from the QoreChain Faucet.") };
 }
 
+async function resolveV5Factory() {
+  if (!FACTORY_V5 || !ethers.isAddress(FACTORY_V5)) {
+    throw new Error("V5 factory is not configured");
+  }
+
+  const net = await reader.getNetwork();
+  if (Number(net.chainId) !== CHAIN_ID) {
+    throw new Error("Wrong chain: Diana required");
+  }
+
+  if ((await reader.getCode(FACTORY_V5)) === "0x") {
+    throw new Error("No V5 factory contract at configured address");
+  }
+
+  const fac = new ethers.Contract(FACTORY_V5, FAC_V5, reader);
+  const [registryAddr, quote] = await Promise.all([
+    fac.registry(),
+    fac.wqor()
+  ]);
+
+  if (quote.toLowerCase() !== WQOR.toLowerCase()) {
+    throw new Error("V5 factory WQOR mismatch");
+  }
+
+  if (
+    registryAddr === ethers.ZeroAddress ||
+    (await reader.getCode(registryAddr)) === "0x"
+  ) {
+    throw new Error("V5 registry unavailable");
+  }
+
+  const registry = new ethers.Contract(
+    registryAddr, REGISTRY_V5_ABI, reader
+  );
+
+  const owner = await registry.factory();
+  if (owner.toLowerCase() !== FACTORY_V5.toLowerCase()) {
+    throw new Error("Registry factory mismatch");
+  }
+
+  return { fac, registry };
+}
+
+
 $("dlg-wallet-close").onclick = () => $("dlg-wallet").close();
 $("l-review").onclick = async () => {
   if (!me) return toast("Connect your wallet first");
@@ -1126,6 +1197,7 @@ $("l-review").onclick = async () => {
   }
   $("dlg-steps").textContent = ""; $("dlg-result").textContent = "";
   $("dlg-ready").textContent = "Checking your account...";
+$("dlg-check").textContent = "⏳ Checking launch and token details...";
   $("dlg-sign").disabled = true;
   $("dlg-launch").showModal();
   const rd = await readiness();
