@@ -49,3 +49,7 @@ The repository contains Foundry suites for V5 factory, registry, canonical pool,
 - [V5 architecture](docs/ARCHITECTURE.md)
 - [Security review](docs/SECURITY-REVIEW.md)
 - [Vector sources](docs/VECTOR-SOURCES.md)
+
+## V5 testnet transaction proof
+
+See [V5 transaction proof](docs/V5_TRANSACTION_PROOF.md).
