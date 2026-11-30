@@ -1125,7 +1125,26 @@ $("dlg-sign").onclick = async () => {
     await resolveV5Factory();
     const fac = new ethers.Contract(FACTORY_V5, FAC_V5, signer);
     // V5 launch: QoreX signs the request with the account's ML-DSA-87 key.
-    if (!isQoreXWallet() || !window.qorex || !window.qorex.native || !qorNative) throw new Error("Launching needs QoreX, which signs with your quantum-safe key. Connect QoreX.");
+    if (!isQoreXWallet())
+      throw new Error("V5 launch requires the QoreX wallet provider. Select QoreX and reconnect.");
+    if (!window.qorex || !window.qorex.native ||
+        typeof window.qorex.native.getKey !== "function" ||
+        typeof window.qorex.native.signArbitrary !== "function")
+      throw new Error("QoreX native signing API unavailable. Open Reqo inside QoreX and reconnect.");
+    qorNative = null;
+    let nativeKey;
+    try {
+      nativeKey = await window.qorex.native.getKey("qorechain-diana");
+    } catch (e) {
+      throw new Error("QoreX could not read the Diana key: " + errText(e));
+    }
+    const nativeAddress = nativeKey && nativeKey.bech32Address;
+    if (!nativeAddress)
+      throw new Error("QoreX returned no native Diana address. Select the registered account in QoreX.");
+    const expectedNative = qorAddress(addr);
+    if (nativeAddress.toLowerCase() !== expectedNative.toLowerCase())
+      throw new Error("QoreX native key does not match the connected EVM account. Reconnect the registered account.");
+    qorNative = nativeAddress;
     const nonce = BigInt(Date.now());
     const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
     const supplyN = BigInt(launchDraft.supply);
