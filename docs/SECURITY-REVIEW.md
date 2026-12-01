@@ -1,9 +1,9 @@
 # Security review: Reqo v3 contracts
 
-Scope: `MemeFactoryV3`, `PoolV3`, `MemeTokenV3`, `WQOR` (`src/ReqoV3.sol`), as deployed on QoreChain Diana testnet (factory `0x65353cD68F5f0E3e6FD3c578f1215E36dA25Ed8f`, WQOR `0xF78c2cC7dc1B9ae52403868dD2097732Abfca665`).
+Scope: `MemeFactoryV3`, `PoolV3`, `MemeTokenV3`, `WQOR` ([`src/ReqoV3.sol`](https://github.com/Collinxweb/Reqo/blob/main/src/ReqoV3.sol)), as deployed on QoreChain Diana testnet (factory `0x65353cD68F5f0E3e6FD3c578f1215E36dA25Ed8f`, WQOR `0xF78c2cC7dc1B9ae52403868dD2097732Abfca665`).
 Out of scope: front-end code, the Reqo AI endpoint, the window and account proxies, and QoreChain's precompiles.
 Method: line-by-line reading against the Solidity and OpenZeppelin v5 behaviour; each finding was checked against the code path before it was recorded.
-Status: review only. No code has been changed. Findings marked "test" have a Foundry test in `test/ReqoV3.security.t.sol`, which has not yet been run.
+Status: review only. No code has been changed. Findings marked "test" have a Foundry test in [`test/ReqoV3.security.t.sol`](https://github.com/Collinxweb/Reqo/blob/main/test/ReqoV3.security.t.sol), which has not yet been run.
 
 ## Summary
 
@@ -107,6 +107,6 @@ The front end reads each token's name, symbol, description, supply and pool sepa
 
 ## Open items
 
-1. Run `test/ReqoV3.security.t.sol` in the Codespace. Each test's result must be recorded before any finding is marked closed.
+1. Run [`test/ReqoV3.security.t.sol`](https://github.com/Collinxweb/Reqo/blob/main/test/ReqoV3.security.t.sol) in the Codespace. Each test's result must be recorded before any finding is marked closed.
 2. Decide whether launch tickers must be unique (F1). This is a product decision, and it has to be made before the v4 factory is written.
 3. Fix F5 in the front end.

@@ -31,7 +31,7 @@ The recorded local Foundry run at commit `feb7611eb284bd616f65a5126743a922adb908
 
 The V5 deployment receipt reports successful contract creation at `0x3e5a6f7461765528bd51a0901666db0179eff869`, transaction `0x9160a409dfe5802e448622405fca4b7e9ee4260069f1349fcf2c9db6b9a048c9`, block `0xa70ac8`. The address matches the frontend configuration.
 
-The historical Diana precompile checks report valid official ML-DSA-87 vector 0 verification, rejection of a tampered message, and the unregistered key-status tuple. One verification gas estimate was 311,540. The official vector set is documented in `docs/VECTOR-SOURCES.md`.
+The historical Diana precompile checks report valid official ML-DSA-87 vector 0 verification, rejection of a tampered message, and the unregistered key-status tuple. One verification gas estimate was 311,540. The official vector set is documented in [`docs/VECTOR-SOURCES.md`](https://github.com/Collinxweb/Reqo/blob/main/docs/VECTOR-SOURCES.md).
 
 Local V5 tests use mocked precompile responses. These tests do not prove live ML-DSA verification, current deployed bytecode equivalence or a complete live V5 launch. The deployment receipt alone does not establish those properties.
 

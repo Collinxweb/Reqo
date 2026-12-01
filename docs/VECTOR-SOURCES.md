@@ -3,7 +3,7 @@
 **Resolved.** The vector is QoreChain's official ML-DSA-87 vector set.
 
 - Source: https://github.com/qorechain/qorechain-pqc, `vectors/ml-dsa-87.json`, Apache-2.0.
-- Copied unmodified to `test/vectors/ml-dsa-87.json` (122,454 bytes), committed in `ce715cd`.
+- Copied unmodified to [`test/vectors/ml-dsa-87.json`](https://github.com/Collinxweb/Reqo/blob/main/test/vectors/ml-dsa-87.json) (122,454 bytes), committed in `ce715cd`.
 - Five cases. Keys are 2,592 bytes and signatures 4,627 bytes. Messages are `qorechain-pqc/vector/N`.
 - On Diana, `pqcVerify` returns `true` for case 0 (checked with `cast`).
 

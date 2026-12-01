@@ -1,7 +1,7 @@
 # QCAI chapter close
 
 Date: 26 November 2026
-Repository: https://github.com/Collinxweb/Reqo
+Repository: [Reqo GitHub repository](https://github.com/Collinxweb/Reqo)
 
 ## Final status
 

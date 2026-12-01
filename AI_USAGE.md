@@ -7,7 +7,7 @@ This file describes how AI tools were used in Reqo, for the QoreChain Build Befo
 - **Claude (Anthropic)** was used to draft and revise code, the design prototype, the progress log, and this documentation, in conversation with the developer (Collins).
 - The developer read, ran, and deployed every change. Contract behaviour was verified on QoreChain Diana testnet with real transactions, not only by reading generated code.
 - Generated code was not accepted without a check. Examples: the EIP-712 signatures were checked against the contract's digest, the constant-product quote was compared with an independent calculation, and the signed swap was tested with eight checks, including replay, expiry and wrong-signer cases.
-- Where the AI's suggestions were wrong, they were corrected during testing. Examples recorded in `docs/PROGRESS.md` include a wrong explorer URL format, a wrong assumption about a chain endpoint, and a relayer design that was removed.
+- Where the AI's suggestions were wrong, they were corrected during testing. Examples recorded in [`docs/PROGRESS.md`](https://github.com/Collinxweb/Reqo/blob/main/docs/PROGRESS.md) include a wrong explorer URL format, a wrong assumption about a chain endpoint, and a relayer design that was removed.
 
 ## 2. AI inside the product: Reqo AI
 

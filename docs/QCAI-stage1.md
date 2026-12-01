@@ -1,13 +1,13 @@
 # QCAI Stage 1: Reqo contract security audit
 
-Repository: https://github.com/Collinxweb/Reqo
+Repository: [Reqo GitHub repository](https://github.com/Collinxweb/Reqo)
 Network: QoreChain testnet `qorechain-diana` (EVM chain ID 9800)
 Status: stage 1 report. No code was changed and no tests were run in this stage.
 
 ## Scope
 
-- `src/ReqoV4.sol`: MemeFactoryV4, deployed at `0xcD9eAC95a40FC237a634BB792bE44e899B9d0F57`.
-- `src/ReqoV3.sol`: WQOR (`0xF78c2cC7dc1B9ae52403868dD2097732Abfca665`), MemeTokenV3, PoolV3, and MemeFactoryV3 (`0x65353cD68F5f0E3e6FD3c578f1215E36dA25Ed8f`).
+- [`src/ReqoV4.sol`](https://github.com/Collinxweb/Reqo/blob/main/src/ReqoV4.sol): MemeFactoryV4, deployed at `0xcD9eAC95a40FC237a634BB792bE44e899B9d0F57`.
+- [`src/ReqoV3.sol`](https://github.com/Collinxweb/Reqo/blob/main/src/ReqoV3.sol): WQOR (`0xF78c2cC7dc1B9ae52403868dD2097732Abfca665`), MemeTokenV3, PoolV3, and MemeFactoryV3 (`0x65353cD68F5f0E3e6FD3c578f1215E36dA25Ed8f`).
 
 Out of scope: the front end, `api/` routes, tests, and QoreChain's precompiles at `0x…0A01` and `0x…0A02`.
 
@@ -88,7 +88,7 @@ These are user-supplied outputs. The agent did not run them.
 
 ### Not verified
 
-- Whether the deployed bytecode of MemeFactoryV4 matches `src/ReqoV4.sol`.
+- Whether the deployed bytecode of MemeFactoryV4 matches [`src/ReqoV4.sol`](https://github.com/Collinxweb/Reqo/blob/main/src/ReqoV4.sol).
 - Whether QoreChain's precompiles behave as documented beyond the checks above.
 - The live app's behaviour, beyond the source files.
 

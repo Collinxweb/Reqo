@@ -26,7 +26,7 @@ A real wallet with no window of its own has created a token through the v2 relay
 | Item | Value |
 |---|---|
 | Live page | https://reqo-seven.vercel.app |
-| GitHub repo | https://github.com/Collinxweb/Reqo |
+| GitHub repo | [Reqo GitHub repository](https://github.com/Collinxweb/Reqo) |
 | Vercel project | https://vercel.com/collinxweb1/reqo |
 | Local repo | ~/Reqo |
 | Local deploy folder | ~/deploy (ABI, bytecode, deploy and test scripts) |
@@ -235,8 +235,8 @@ Newest first.
 
 | Version | Date | Commit | Change |
 |---|---|---|---|
-| v4.15.1 | 2026-11-25 | (pending) | v4 tests: 14 of 14 pass against the documented `pqcKeyStatus` ABI (`test/ReqoV4.t.sol`). The earlier 13-test pass used the placeholder interface and does not count. Mock precompiles only; live checks are the `cast` results recorded below. Local precompile fork tests removed from the repo: a local fork cannot run QoreChain's built-in precompiles. |
-| v4.15.0 | 2026-11-25 | (pending) | Launch gate v4 (`src/ReqoV4.sol`): pqcVerify at 0x…0A01, key status from pqcKeyStatus at 0x…0A02 (registered, algorithmId 1, possessionProven, and the submitted key must equal the registered key), fail-closed staticcall, ASCII names and A-Z/0-9 tickers, relayed path removed. Tests: `test/ReqoV4.t.sol` (14 mock tests, all passing against the documented ABI). Diana checks with cast: unregistered pqcKeyStatus returns false/0/0x/false; official vector 0 verifies true; tampered message returns false; one pqcVerify call estimates at 311,540 gas. |
+| v4.15.1 | 2026-11-25 | (pending) | v4 tests: 14 of 14 pass against the documented `pqcKeyStatus` ABI ([`test/ReqoV4.t.sol`](https://github.com/Collinxweb/Reqo/blob/main/test/ReqoV4.t.sol)). The earlier 13-test pass used the placeholder interface and does not count. Mock precompiles only; live checks are the `cast` results recorded below. Local precompile fork tests removed from the repo: a local fork cannot run QoreChain's built-in precompiles. |
+| v4.15.0 | 2026-11-25 | (pending) | Launch gate v4 ([`src/ReqoV4.sol`](https://github.com/Collinxweb/Reqo/blob/main/src/ReqoV4.sol)): pqcVerify at 0x…0A01, key status from pqcKeyStatus at 0x…0A02 (registered, algorithmId 1, possessionProven, and the submitted key must equal the registered key), fail-closed staticcall, ASCII names and A-Z/0-9 tickers, relayed path removed. Tests: [`test/ReqoV4.t.sol`](https://github.com/Collinxweb/Reqo/blob/main/test/ReqoV4.t.sol) (14 mock tests, all passing against the documented ABI). Diana checks with cast: unregistered pqcKeyStatus returns false/0/0x/false; official vector 0 verifies true; tampered message returns false; one pqcVerify call estimates at 311,540 gas. |
 | v4.14.0 | 2026-11-24 | (pending) | Reqo AI check, step 2. Reqo AI turns an idea into a draft and never generates images. The check runs on the draft and in the review: name and ticker format, supply, the 280-byte limit including the image link, ticker and name clashes against Reqo tokens, and picture status. Without a picture the check warns that the token launches without one, and signing needs an explicit no-picture confirmation. Agent v3.2 forbids offering to create pictures. |
 | v4.13.0 | 2026-11-23 | (pending) | QoreX confirmations applied: EIP-6963 discovery (`isQoreX`, rdns `network.qore.qorex`); network switch returns null on testnet, 4100 on mainnet, 4902 for an unknown chain; qor1 read from `window.qorex.native.getKey("qorechain-diana")`; the window endpoint takes qor1 only; QoreX opens a one-transaction window inside each approval, so the window pre-check is skipped for QoreX and kept for MetaMask; registration status read from `/api/account`; api-testnet sends no CORS headers, so the browser reads chain data only through server proxies. |
 | v4.12.2 | 2026-11-23 | (pending) | Fixed an unclosed Launch `div` that nested every later section and blanked the page. |
@@ -255,7 +255,7 @@ Newest first.
 | v4.7.1 | 2026-11-22 | (pending) | Fix: a wallet provider wrapped by Brave threw when its `on` property was read, which stopped the page script before the Dashboard refresh handler was attached. Provider listeners are now guarded. Tested against a Brave-style provider: no script error, Refresh attached. |
 | v4.7.0 | 2026-11-21 | (pending) | Dashboard wired: live token list from the factory (newest first) with logos from the description image link, supply, creator, pool size; tap opens the token in Trade; your launch shows as In progress while signing. Trade pool card shows the token logo. Trade and Wallet load tokens in parallel. Page shows a build badge that reads 'loading' until the script finishes, and an error banner for script errors. Placeholder handlers now say 'reload' instead of 'wired in the next step'. |
 | v4.6.0 | 2026-11-21 | (pending) | Trade wired: token list from the factory, live pool reserves, price, quote, slippage 1/3/5%, balance check, window check, and a user-submitted swap (permit and trade request signed in the wallet, then `swap` sent by the user). Token images from the description link now show in the Wallet token list. Launch description limit now subtracts the image link so a full-length description no longer fails review. |
-| v4.5.0 | 2026-11-20 | (pending) | Restart on the agreed scope: Dashboard, Launch, Trade, Wallet, Reqo AI as five tabs; no relayer. Design is now the home page (`index.html`); the previous launch page is at `launch.html`. Wired so far: Connect (Diana switch), live balances for QOR, WQOR and all Reqo tokens, Receive, Send (checks the window first), and Launch (image upload, review, three user-signed transactions: wrap, approve, create). Trade, Dashboard, activity history, and Reqo AI are still placeholders. Fixed a 404 at the root caused by a missing `index.html` after the move. |
+| v4.5.0 | 2026-11-20 | (pending) | Restart on the agreed scope: Dashboard, Launch, Trade, Wallet, Reqo AI as five tabs; no relayer. Design is now the home page ([`index.html`](https://github.com/Collinxweb/Reqo/blob/main/index.html)); the previous launch page is at `launch.html`. Wired so far: Connect (Diana switch), live balances for QOR, WQOR and all Reqo tokens, Receive, Send (checks the window first), and Launch (image upload, review, three user-signed transactions: wrap, approve, create). Trade, Dashboard, activity history, and Reqo AI are still placeholders. Fixed a 404 at the root caused by a missing [`index.html`](https://github.com/Collinxweb/Reqo/blob/main/index.html) after the move. |
 | v2.17.1 | 2026-11-20 | (pending) | Onboarding: 'Got it' and 'Continue with the relayer' close the guide with inline handlers (independent of script order); backdrop click closes it. Step 3 explains the first transaction: request test QOR from the QoreChain dashboard Faucet for the qor1 address, then send from QoreX. Step 4 wording fixed. |
 | v2.17.0 | 2026-11-20 | (pending) | Wallet: passphrase key card removed. Replaced with 'Your quantum-safe account': qor1 address derived from the connected 0x address (bech32, verified against the owner account), registration response, and live window status. Direct sends check the window first and stop with a message if it is closed. Swap and launch unchanged. Linking is address-based (option 1). |
 | v2.16.1 | 2026-11-20 | (pending) | Onboarding step 1 lists the App Store link (`apps.apple.com`, store home, app page ID not yet known), Google Play (`network.qore.qorex`), and the Firefox desktop add-on. Store logos are simplified SVG drawings, to be replaced with official Apple and Google badges. Chrome desktop link pending. |
@@ -393,7 +393,7 @@ Route A is in use: a constant-product pool created per token by the v3 factory. 
 ## v4 launch gate and Diana verification (25 November 2026)
 
 ### Built
-- `MemeFactoryV4` (`src/ReqoV4.sol`): a token launches only when the caller's ML-DSA-87 key signs the exact request. The gate calls `pqcVerify` at `0x…0A01`. The key comes from `pqcKeyStatus` at `0x…0A02`, which must return `registered`, `algorithmId == 1` and `possessionProven`. The submitted public key must equal the registered one.
+- `MemeFactoryV4` ([`src/ReqoV4.sol`](https://github.com/Collinxweb/Reqo/blob/main/src/ReqoV4.sol)): a token launches only when the caller's ML-DSA-87 key signs the exact request. The gate calls `pqcVerify` at `0x…0A01`. The key comes from `pqcKeyStatus` at `0x…0A02`, which must return `registered`, `algorithmId == 1` and `possessionProven`. The submitted public key must equal the registered one.
 - Signed message: `"qorechain-msg-v1|qorechain-diana|" || abi.encode(DOMAIN_TAG, chainid, factory, creator, nonce, deadline, name, symbol, supply, keccak256(description))`. The contract builds it, so the caller can't choose a different message.
 - Fail closed: a failed staticcall, or a result that isn't a 32-byte bool, reverts. No default passes.
 - F1 fix: names are printable ASCII, tickers are A-Z or 0-9.
@@ -401,7 +401,7 @@ Route A is in use: a constant-product pool created per token by the v3 factory. 
 - Pool and token unchanged from v3.
 
 ### Tests
-- `test/ReqoV4.t.sol`: 14 mock-based tests, covering the gate, possession, key ownership, expiry, nonce replay, the message, and the ASCII rules. **Status: all 14 pass against the documented interface.** The earlier 13-test version passed against the placeholder interface, so it doesn't count.
+- [`test/ReqoV4.t.sol`](https://github.com/Collinxweb/Reqo/blob/main/test/ReqoV4.t.sol): 14 mock-based tests, covering the gate, possession, key ownership, expiry, nonce replay, the message, and the ASCII rules. **Status: all 14 pass against the documented interface.** The earlier 13-test version passed against the placeholder interface, so it doesn't count.
 - Foundry fork tests for the precompiles fail locally. A local fork doesn't include the node's built-in precompiles, so calls to `0x…0A01` and `0x…0A02` return nothing. Precompile behaviour is verified with `cast` against the live node.
 
 ### Verified on Diana (`qorechain-diana`, chain 9800), with `cast`
@@ -415,7 +415,7 @@ Route A is in use: a constant-product pool created per token by the v3 factory. 
 Still to measure: the full `createToken` gas, once v4 is deployed.
 
 ### Vector
-- Source: `qorechain/qorechain-pqc`, `vectors/ml-dsa-87.json`, Apache-2.0, copied unmodified to `test/vectors/ml-dsa-87.json` (122,454 bytes).
+- Source: `qorechain/qorechain-pqc`, `vectors/ml-dsa-87.json`, Apache-2.0, copied unmodified to [`test/vectors/ml-dsa-87.json`](https://github.com/Collinxweb/Reqo/blob/main/test/vectors/ml-dsa-87.json) (122,454 bytes).
 - Five cases, public keys 2,592 bytes and signatures 4,627 bytes. Messages are `qorechain-pqc/vector/N`.
 - The requested message `qorechain-msg-v1|qorechain-diana|hello qorechain` is not in any official vector. The Reqo prefix still needs an end-to-end test once QoreX signing is confirmed.
 
@@ -451,7 +451,7 @@ Note: each vector call took 9 to 25 seconds on the node.
 
 | Item | Value |
 |---|---|
-| Contract | MemeFactoryV4 (`src/ReqoV4.sol`) |
+| Contract | MemeFactoryV4 ([`src/ReqoV4.sol`](https://github.com/Collinxweb/Reqo/blob/main/src/ReqoV4.sol)) |
 | Address | `0xcD9eAC95a40FC237a634BB792bE44e899B9d0F57` |
 | Deploy tx | `0x50eb68cebfe7d6cde603043a5ff70666c55ae9de5d1450002e53b182b13a07ae` |
 | Deployer | `0x421d780796E900f415fEAe2D12169dfdC6Cf31FA` (account with an open window at deploy time) |
@@ -464,7 +464,7 @@ Not yet done on this deployment: a live `createToken` (needs a QoreX-produced ML
 
 | Item | Value |
 |---|---|
-| Contract | MemeFactoryV4 (`src/ReqoV4.sol`) |
+| Contract | MemeFactoryV4 ([`src/ReqoV4.sol`](https://github.com/Collinxweb/Reqo/blob/main/src/ReqoV4.sol)) |
 | Address | `0xcD9eAC95a40FC237a634BB792bE44e899B9d0F57` |
 | Deploy tx | `0x50eb68cebfe7d6cde603043a5ff70666c55ae9de5d1450002e53b182b13a07ae` |
 | Deployer | `0x421d780796E900f415fEAe2D12169dfdC6Cf31FA` (account with an open window at deploy time) |
@@ -491,32 +491,32 @@ Not yet done on this deployment: a live `createToken` (needs a QoreX-produced ML
 
 ## v4.16.0: legacy labels, settings and docs (26 November 2026)
 
-- Build: `design/reqo-design-v4.16.0.html`, served as `index.html`.
+- Build: `design/reqo-design-v4.16.0.html`, served as [`index.html`](https://github.com/Collinxweb/Reqo/blob/main/index.html).
 - Dashboard: a three-line menu button opens Settings. Settings links to the README, the QCAI stage 1 audit, the security review and this progress log. More settings will be added there later.
 - Legacy labels: tokens from MemeFactoryV3 are marked "Legacy, no PQC check" in the Dashboard, the Trade picker and the Wallet.
-- QCAI stage 1: `docs/QCAI-stage1.md`. Verdict: high-severity architectural bypass through the V3 factory (F-01). Low: symbol uniqueness (F-02). Informational: donations (F-03). No critical reserve-drain issue in the reviewed pool source.
+- QCAI stage 1: [`docs/QCAI-stage1.md`](https://github.com/Collinxweb/Reqo/blob/main/docs/QCAI-stage1.md). Verdict: high-severity architectural bypass through the V3 factory (F-01). Low: symbol uniqueness (F-02). Informational: donations (F-03). No critical reserve-drain issue in the reviewed pool source.
 - Status of F-01: open in the contracts, since deployed bytecode can't change. Mitigated in the app by the legacy labels. The README must state that PQC authorization applies to launches through MemeFactoryV4.
 - Earlier this session: the trade signs with the accepted payload format; the launch approves the V4 factory; the first live V4 launch with QoreX signing succeeded.
 
 ## v4.16.0: legacy labels, settings and docs (26 November 2026)
 
-- Build: `design/reqo-design-v4.16.0.html`, served as `index.html`.
+- Build: `design/reqo-design-v4.16.0.html`, served as [`index.html`](https://github.com/Collinxweb/Reqo/blob/main/index.html).
 - Dashboard: a three-line menu button opens Settings. Settings links to the README, the QCAI stage 1 audit, the security review and this progress log. More settings will be added there later.
 - Legacy labels: tokens from MemeFactoryV3 are marked "Legacy, no PQC check" in the Dashboard, the Trade picker and the Wallet.
-- QCAI stage 1: `docs/QCAI-stage1.md`. Verdict: high-severity architectural bypass through the V3 factory (F-01). Low: symbol uniqueness (F-02). Informational: donations (F-03). No critical reserve-drain issue in the reviewed pool source.
+- QCAI stage 1: [`docs/QCAI-stage1.md`](https://github.com/Collinxweb/Reqo/blob/main/docs/QCAI-stage1.md). Verdict: high-severity architectural bypass through the V3 factory (F-01). Low: symbol uniqueness (F-02). Informational: donations (F-03). No critical reserve-drain issue in the reviewed pool source.
 - Status of F-01: open in the contracts, since deployed bytecode can't change. Mitigated in the app by the legacy labels. The README must state that PQC authorization applies to launches through MemeFactoryV4.
 - Earlier this session: the trade signs with the accepted payload format; the launch approves the V4 factory; the first live V4 launch with QoreX signing succeeded.
 
 ## QCAI chapter closed (26 November 2026)
 
-- Stage 1 close-out: `docs/QCAI-stage1.md`, with test evidence labelled by source.
-- Stage 2 remediation status: `docs/QCAI-stage2.md`.
-- Chapter close: `docs/CHAPTER-CLOSE.md`.
+- Stage 1 close-out: [`docs/QCAI-stage1.md`](https://github.com/Collinxweb/Reqo/blob/main/docs/QCAI-stage1.md), with test evidence labelled by source.
+- Stage 2 remediation status: [`docs/QCAI-stage2.md`](https://github.com/Collinxweb/Reqo/blob/main/docs/QCAI-stage2.md).
+- Chapter close: [`docs/CHAPTER-CLOSE.md`](https://github.com/Collinxweb/Reqo/blob/main/docs/CHAPTER-CLOSE.md).
 - Test counts are user-supplied terminal output, not run by the agent: ReqoV4Test 14 of 14, MlDsaVectorsTest 4 of 4.
 
 ## QCAI chapter closed (26 November 2026)
 
-- Stage 1 close-out: `docs/QCAI-stage1.md`, with test evidence labelled by source.
-- Stage 2 remediation status: `docs/QCAI-stage2.md`.
-- Chapter close: `docs/CHAPTER-CLOSE.md`.
+- Stage 1 close-out: [`docs/QCAI-stage1.md`](https://github.com/Collinxweb/Reqo/blob/main/docs/QCAI-stage1.md), with test evidence labelled by source.
+- Stage 2 remediation status: [`docs/QCAI-stage2.md`](https://github.com/Collinxweb/Reqo/blob/main/docs/QCAI-stage2.md).
+- Chapter close: [`docs/CHAPTER-CLOSE.md`](https://github.com/Collinxweb/Reqo/blob/main/docs/CHAPTER-CLOSE.md).
 - Test counts are user-supplied terminal output, not run by the agent: ReqoV4Test 14 of 14, MlDsaVectorsTest 4 of 4.

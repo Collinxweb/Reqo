@@ -57,14 +57,14 @@ The factory creates the token and pool and records their canonical relationship 
 
 | Component | Source |
 |---|---|
-| Factory and authorization | `src/ReqoV5.sol` |
-| Registry | `src/ReqoV5Registry.sol` |
-| Pool | `src/PoolV5.sol` |
-| Frontend | `index.html` |
-| Factory tests | `test/ReqoV5.t.sol` |
-| Canonical pool tests | `test/CanonicalV5.t.sol` |
-| Registry tests | `test/ReqoV5Registry.t.sol` |
-| Pool and swap tests | `test/PoolV5.t.sol`, `test/SwapV5.t.sol` |
+| Factory and authorization | [`src/ReqoV5.sol`](https://github.com/Collinxweb/Reqo/blob/main/src/ReqoV5.sol) |
+| Registry | [`src/ReqoV5Registry.sol`](https://github.com/Collinxweb/Reqo/blob/main/src/ReqoV5Registry.sol) |
+| Pool | [`src/PoolV5.sol`](https://github.com/Collinxweb/Reqo/blob/main/src/PoolV5.sol) |
+| Frontend | [`index.html`](https://github.com/Collinxweb/Reqo/blob/main/index.html) |
+| Factory tests | [`test/ReqoV5.t.sol`](https://github.com/Collinxweb/Reqo/blob/main/test/ReqoV5.t.sol) |
+| Canonical pool tests | [`test/CanonicalV5.t.sol`](https://github.com/Collinxweb/Reqo/blob/main/test/CanonicalV5.t.sol) |
+| Registry tests | [`test/ReqoV5Registry.t.sol`](https://github.com/Collinxweb/Reqo/blob/main/test/ReqoV5Registry.t.sol) |
+| Pool and swap tests | [`test/PoolV5.t.sol`](https://github.com/Collinxweb/Reqo/blob/main/test/PoolV5.t.sol), [`test/SwapV5.t.sol`](https://github.com/Collinxweb/Reqo/blob/main/test/SwapV5.t.sol) |
 
 ## Evidence status
 

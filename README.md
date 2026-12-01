@@ -12,10 +12,10 @@ The demo is a simulation, not evidence of live-chain execution.
 
 The V5 factory validates launch parameters, nonce, deadline, registered key status and the signed request. Successful authorization creates a token and pool and registers their canonical relationship in the factory-owned registry.
 
-- `src/ReqoV5.sol`: factory and authorization
-- `src/ReqoV5Registry.sol`: factory-only registry
-- `src/PoolV5.sol`: pool implementation
-- `index.html`: frontend integration
+- [`src/ReqoV5.sol`](https://github.com/Collinxweb/Reqo/blob/main/src/ReqoV5.sol): factory and authorization
+- [`src/ReqoV5Registry.sol`](https://github.com/Collinxweb/Reqo/blob/main/src/ReqoV5Registry.sol): factory-only registry
+- [`src/PoolV5.sol`](https://github.com/Collinxweb/Reqo/blob/main/src/PoolV5.sol): pool implementation
+- [`index.html`](https://github.com/Collinxweb/Reqo/blob/main/index.html): frontend integration
 
 V5 ticker uniqueness is registry-local. Legacy V3 and V4 factories remain separate and callable; they do not inherit V5 authorization guarantees.
 
