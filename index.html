@@ -383,9 +383,17 @@ color:#101410;background:#c6ff1a;box-shadow:0 0 14px rgba(198,255,26,.22)}
     <div class="card" id="cd-add" hidden style="padding:16px">
       <div class="lbl">Add liquidity</div>
       <div class="muted small" id="cd-add-rule" style="margin:4px 0 10px"></div>
-      <input id="cd-token" inputmode="decimal" placeholder="Token amount to add" style="width:100%;padding:12px;border-radius:14px;border:1px solid rgba(128,128,128,.3);background:transparent;color:inherit;font:inherit;margin-bottom:8px">
-      <input id="cd-wqor" inputmode="decimal" placeholder="WQOR amount to add" style="width:100%;padding:12px;border-radius:14px;border:1px solid rgba(128,128,128,.3);background:transparent;color:inherit;font:inherit">
-      <button class="btn" id="cd-add-go">Add liquidity</button>
+      <div class="small muted" style="margin:8px 0">Choose how much of your available token balance to contribute.</div>
+      <div id="cd-add-options" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0">
+        <button type="button" class="chip" data-percent="25">25%</button>
+        <button type="button" class="chip" data-percent="50">50%</button>
+        <button type="button" class="chip" data-percent="75">75%</button>
+        <button type="button" class="chip on" data-percent="100">100%</button>
+      </div>
+      <div id="cd-add-preview" class="small" style="padding:12px;border:1px solid rgba(128,128,128,.2);border-radius:12px;margin:10px 0">
+        Select a percentage to calculate your contribution.
+      </div>
+      <button class="btn" id="cd-add-go" disabled>Add liquidity</button>
       <div class="small" id="cd-add-status" style="margin-top:8px"></div>
     </div>
     <div class="card" id="cd-banner" style="padding:14px"></div>
@@ -781,60 +789,98 @@ async function prepareAITopUp(text) {
       throw new Error("Connected wallet is not the token creator.");
 
 const pool = new ethers.Contract(t.pool, POOL_ABI, reader);
-    const token = new ethers.Contract(t.addr, ["function balanceOf(address) view returns (uint256)", "function decimals() view returns (uint8)"], reader);
-    const wrapped = new ethers.Contract(WQOR, ["function balanceOf(address) view returns (uint256)", "function decimals() view returns (uint8)"], reader);
+    const token = new ethers.Contract(
+      t.addr,
+      ["function balanceOf(address) view returns (uint256)",
+       "function decimals() view returns (uint8)"],
+      reader
+    );
+    const wrapped = new ethers.Contract(
+      WQOR,
+      ["function balanceOf(address) view returns (uint256)",
+       "function decimals() view returns (uint8)"],
+      reader
+    );
 
-    const [tr, wr, tb, wb, td, wd] = await Promise.all([
-      pool.tokenReserve(), pool.wqorReserve(),
-      token.balanceOf(me), wrapped.balanceOf(me),
-      token.decimals(), wrapped.decimals()
+    const [tr, wr, tb, wb, td, wd, native] = await Promise.all([
+      pool.tokenReserve(),
+      pool.wqorReserve(),
+      token.balanceOf(me),
+      wrapped.balanceOf(me),
+      token.decimals(),
+      wrapped.decimals(),
+      reader.getBalance(me)
     ]);
 
-    if (tr <= 0n || wr <= 0n) throw new Error("Pool is not seeded.");
+    if (tr <= 0n || wr <= 0n)
+      throw new Error("Pool is not seeded.");
 
-    const g = gcd(tr, wr);
-    const unitT = tr / g, unitW = wr / g;
-    const native = await reader.getBalance(me);
+    if (tb <= 0n)
+      throw new Error("Your wallet has no available $" + t.sym + " balance.");
+
+    const divisor = gcd(tr, wr);
+    const unitT = tr / divisor;
+    const unitW = wr / divisor;
     const gasReserve = ethers.parseEther("0.1");
-    const available = wb + (native > gasReserve ? native - gasReserve : 0n);
-    const lots = tb / unitT < available / unitW
-      ? tb / unitT : available / unitW;
+    const availableWqor = wb + (
+      native > gasReserve ? native - gasReserve : 0n
+    );
 
-    if (lots === 0n) {
-      t.tokenR = tr;
-      t.wqorR = wr;
-      openCreatorDetail(t);
+    let selectedPercent = 0;
+    let selectedToken = 0n;
+    let selectedWqor = 0n;
 
-      const input = $("cd-wqor");
-      if (!input) throw new Error("Creator top-up input unavailable.");
+    for (const percent of [100, 75, 50, 25]) {
+      const desired = tb * BigInt(percent) / 100n;
+      const candidateToken = desired - (desired % unitT);
 
-      input.value = ethers.formatUnits(unitW, Number(wd));
+      if (candidateToken <= 0n) continue;
 
-      addMsg("ai",
-        "Minimum exact-ratio top-up prepared for $" + t.sym +
-        ": " + ethers.formatUnits(unitT, Number(td)) +
-        " tokens + " + input.value + " QOR. " +
-        "Your token balance is " +
-        ethers.formatUnits(tb, Number(td)) +
-        ". Review the creator panel. No transaction was sent."
+      const candidateWqor = (candidateToken / unitT) * unitW;
+
+      if (candidateWqor <= availableWqor) {
+        selectedPercent = percent;
+        selectedToken = candidateToken;
+        selectedWqor = candidateWqor;
+        break;
+      }
+    }
+
+    if (!selectedPercent) {
+      throw new Error(
+        "Your current balances cannot cover even the 25% exact-ratio option. " +
+        "You need more $" + t.sym + " or QOR/WQOR."
       );
-      return true;
     }
 
     t.tokenR = tr;
     t.wqorR = wr;
-    openCreatorDetail(t);
-    const input = $("cd-wqor");
-    if (!input) throw new Error("Creator top-up input unavailable.");
+    addLiquidityPercent = selectedPercent;
 
-    input.value = ethers.formatUnits(lots * unitW, Number(wd));
+    const wrapNeeded = selectedWqor > wb
+      ? selectedWqor - wb
+      : 0n;
+
+    openCreatorDetail(t);
+
+    const addPanel = $("cd-add");
+    if (!addPanel)
+      throw new Error("Creator liquidity panel is unavailable.");
+
+    addPanel.hidden = false;
+    await setupAddPanel(t);
 
     addMsg("ai",
-      "Prepared exact-ratio top-up for $" + t.sym +
-      ". WQOR: " + input.value +
-      "; tokens: " +
-      ethers.formatUnits(lots * unitT, Number(td)) +
-      ". Review the creator panel. No transaction was sent."
+      "Prepared an exact-ratio liquidity preview for $" + t.sym + ".\n" +
+      "Selected option: " + selectedPercent + "% of your token balance.\n" +
+      "Token contribution: " +
+      ethers.formatUnits(selectedToken, Number(td)) + " " + t.sym + ".\n" +
+      "Required WQOR: " +
+      ethers.formatUnits(selectedWqor, Number(wd)) + " WQOR.\n" +
+      "QOR to wrap: " +
+      ethers.formatUnits(wrapNeeded, 18) + " QOR.\n\n" +
+      "Review the creator panel and click Add liquidity when ready. " +
+      "No transaction has been sent."
     );
   } catch (e) {
     addMsg("ai", "Top-up preparation failed: " + errText(e));
@@ -2328,64 +2374,182 @@ function kv(label, value) {
   const b = document.createElement("span"); b.style.fontWeight = "700"; b.textContent = value;
   r.append(a, b); return r;
 }
-function setupAddPanel(t) {
-  const tokenInput = $("cd-token");
-  const wqorInput = $("cd-wqor");
+let addLiquidityPreview = null;
+let addLiquidityPercent = 100;
+let addLiquidityPreviewRequest = 0;
+
+async function setupAddPanel(t) {
   const status = $("cd-add-status");
+  const preview = $("cd-add-preview");
+  const go = $("cd-add-go");
+  const options = Array.from(
+    document.querySelectorAll("#cd-add-options [data-percent]")
+  );
 
-  const g = t.tokenR && t.wqorR ? gcd(t.tokenR, t.wqorR) : 0n;
-  const wqorStep = g ? t.wqorR / g : 0n;
-  const tokenStep = g ? t.tokenR / g : 0n;
-
-  $("cd-add-rule").textContent = g
-    ? "Enter either amount. The other amount is calculated using the pool's exact reserve ratio. No rounding is applied."
-    : "This pool has no liquidity to match yet.";
-
-  const syncPair = (source) => {
-    const target = source === tokenInput ? wqorInput : tokenInput;
-    const raw = source.value.trim();
-
-    if (!raw) {
-      target.value = "";
-      status.textContent = "";
-      return;
-    }
-
-    if (!g) {
-      status.textContent = "This pool has no existing liquidity ratio.";
-      return;
-    }
-
-    let amount;
-    try {
-      amount = ethers.parseUnits(raw, 18);
-    } catch (e) {
-      status.textContent = "Enter a valid amount with no more than 18 decimal places.";
-      return;
-    }
-
-    const sourceStep = source === tokenInput ? tokenStep : wqorStep;
-    const targetStep = source === tokenInput ? wqorStep : tokenStep;
-
-    if (amount <= 0n || amount % sourceStep !== 0n) {
-      status.textContent = "This amount must be an exact multiple of " +
-        fmtUnits(sourceStep) + ". Adjust it to preserve the pool's exact ratio.";
-      return;
-    }
-
-    target.value = ethers.formatUnits(
-      (amount / sourceStep) * targetStep, 18
-    );
-    status.textContent = "Exact paired amount calculated.";
-  };
-
-  tokenInput.oninput = () => syncPair(tokenInput);
-  wqorInput.oninput = () => syncPair(wqorInput);
-
-  $("cd-add-go").onclick = () => addLiquidity(t);
+  addLiquidityPreview = null;
+  go.disabled = true;
+  go.textContent = "Add liquidity";
   status.textContent = "";
+  preview.textContent = "Loading your token balance and live pool reserves…";
+
+  options.forEach((button) => {
+    button.classList.toggle(
+      "on",
+      Number(button.dataset.percent) === addLiquidityPercent
+    );
+    button.onclick = () => {
+      addLiquidityPercent = Number(button.dataset.percent);
+      options.forEach((b) =>
+        b.classList.toggle("on", b === button)
+      );
+      calculateAddLiquidityPreview(t).catch((e) => {
+        preview.textContent = "Could not calculate contribution: " + errText(e);
+        go.disabled = true;
+      });
+    };
+  });
+
+  go.onclick = () => addLiquidity(t);
+
+  try {
+    await calculateAddLiquidityPreview(t);
+  } catch (e) {
+    preview.textContent = "Could not calculate contribution: " + errText(e);
+    status.textContent = errText(e);
+    go.disabled = true;
+  }
 }
 
+async function calculateAddLiquidityPreview(t) {
+  const preview = $("cd-add-preview");
+  const go = $("cd-add-go");
+  const status = $("cd-add-status");
+
+  const requestId = ++addLiquidityPreviewRequest;
+  addLiquidityPreview = null;
+  go.disabled = true;
+  status.textContent = "";
+  preview.textContent = "Refreshing wallet balance and pool reserves…";
+
+  const pool = new ethers.Contract(t.pool, POOL_ABI, reader);
+  const token = new ethers.Contract(
+    t.addr,
+    ["function balanceOf(address) view returns (uint256)"],
+    reader
+  );
+  const wrapped = new ethers.Contract(WQOR, WQ_FULL, reader);
+
+  if (!me) throw new Error("Connect your creator wallet first.");
+
+  let snapshot;
+  try {
+    snapshot = await Promise.all([
+token.balanceOf(me),
+      pool.tokenReserve(),
+      pool.wqorReserve(),
+      wrapped.balanceOf(me),
+      reader.getBalance(me)
+    ]);
+  } catch (e) {
+    if (requestId !== addLiquidityPreviewRequest) return;
+    throw e;
+  }
+
+  if (requestId !== addLiquidityPreviewRequest) return;
+
+  const [tokenBalance, liveT, liveW, wrappedBalance, nativeBalance] = snapshot;
+
+  if (liveT <= 0n || liveW <= 0n) {
+    throw new Error("This pool has no existing liquidity ratio to match.");
+  }
+
+  if (tokenBalance <= 0n) {
+    throw new Error("Your connected wallet has no available $" + t.sym + " balance.");
+  }
+
+  const divisor = gcd(liveT, liveW);
+  const tokenStep = liveT / divisor;
+  const wqorStep = liveW / divisor;
+
+  const desired = tokenBalance * BigInt(addLiquidityPercent) / 100n;
+  const tokenIn = desired - (desired % tokenStep);
+
+  if (tokenIn <= 0n) {
+    throw new Error(
+      "Your selected percentage is too small to form an exact pool-ratio contribution."
+    );
+  }
+
+  const wqorIn = (tokenIn / tokenStep) * wqorStep;
+  const wrapNeeded = wrappedBalance >= wqorIn
+    ? 0n
+    : wqorIn - wrappedBalance;
+  const gasReserve = ethers.parseEther("0.1");
+  const nativeNeeded = wrapNeeded + gasReserve;
+  const enoughNative = nativeBalance >= nativeNeeded;
+
+  addLiquidityPreview = {
+    tokenIn,
+    wqorIn,
+    liveT,
+    liveW,
+    tokenBalance,
+    wrappedBalance,
+    nativeBalance,
+    wrapNeeded,
+    percent: addLiquidityPercent
+  };
+
+  const rows = [
+    ["Selected balance", addLiquidityPercent + "%"],
+    ["Available $" + t.sym, fmtUnits(tokenBalance) + " " + t.sym],
+    ["Token contribution", fmtUnits(tokenIn) + " " + t.sym],
+    ["Required WQOR", fmtUnits(wqorIn) + " WQOR"],
+    ["WQOR already held", fmtUnits(wrappedBalance) + " WQOR"],
+    ["QOR to wrap", fmtUnits(wrapNeeded) + " QOR"],
+    ["Exact-ratio remainder", fmtUnits(tokenBalance - tokenIn) + " " + t.sym]
+  ];
+
+  preview.textContent = "";
+  rows.forEach(([label, value]) => {
+    const row = document.createElement("div");
+    row.style.display = "flex";
+    row.style.justifyContent = "space-between";
+    row.style.gap = "12px";
+    row.style.margin = "5px 0";
+
+    const left = document.createElement("span");
+    left.className = "muted";
+    left.textContent = label;
+
+    const right = document.createElement("strong");
+    right.style.textAlign = "right";
+    right.textContent = value;
+
+    row.append(left, right);
+    preview.append(row);
+  });
+
+  const note = document.createElement("div");
+  note.className = "muted";
+  note.style.marginTop = "10px";
+  note.textContent =
+    "Amounts use the live pool reserve ratio. Any indivisible token remainder stays in your wallet.";
+  preview.append(note);
+
+  if (!enoughNative) {
+    const warning = document.createElement("div");
+    warning.style.marginTop = "8px";
+    warning.style.color = "#d97706";
+    warning.textContent =
+      "Insufficient QOR for wrapping and the 0.1 QOR gas reserve. Add funds before proceeding.";
+    preview.append(warning);
+    go.disabled = true;
+    return;
+  }
+
+  go.disabled = false;
+}
 
 async function prepareBuyForTokenShortfall(t, shortfall, button) {
   const originalLabel = button.textContent;
@@ -2463,42 +2627,51 @@ async function addLiquidity(t) {
   const status = $("cd-add-status");
   status.textContent = "";
   let tokenShortfall = 0n;
+
   try {
-    const tokenIn = ethers.parseUnits($("cd-token").value.trim() || "0", 18);
-    const wqorIn = ethers.parseUnits($("cd-wqor").value.trim() || "0", 18);
-    if (tokenIn <= 0n || wqorIn <= 0n) {
-      throw new Error("Enter a token amount and its paired WQOR amount.");
+    const selected = addLiquidityPreview;
+    if (!selected) {
+      throw new Error("Choose a contribution percentage and wait for its calculation.");
     }
+
+    const { tokenIn, wqorIn, liveT, liveW } = selected;
 
     const livePool = new ethers.Contract(t.pool, POOL_ABI, reader);
-    const [liveT, liveW] = await Promise.all([
-      livePool.tokenReserve(), livePool.wqorReserve()
+    const [currentT, currentW] = await Promise.all([
+      livePool.tokenReserve(),
+      livePool.wqorReserve()
     ]);
 
-    t.tokenR = liveT;
-    t.wqorR = liveW;
-
-    if (liveT <= 0n || liveW <= 0n) {
-      throw new Error("This pool has no existing liquidity ratio to match.");
+    if (currentT !== liveT || currentW !== liveW) {
+      addLiquidityPreview = null;
+      await calculateAddLiquidityPreview(t);
+      throw new Error("Pool reserves changed. Review the refreshed contribution before retrying.");
     }
 
-    if (tokenIn * liveW !== wqorIn * liveT) {
-      throw new Error("The two amounts do not match the pool's exact reserve ratio. Re-enter either amount.");
+    if (tokenIn * currentW !== wqorIn * currentT) {
+      throw new Error("The calculated amounts do not match the pool's exact reserve ratio.");
     }
 
     const signer = await getSigner();
     const who = await signer.getAddress();
-    if (!me || who.toLowerCase() !== me.toLowerCase())
+
+    if (!me || who.toLowerCase() !== me.toLowerCase()) {
       throw new Error("Connected wallet changed. Reconnect and retry.");
-    if (who.toLowerCase() !== t.creator.toLowerCase()) throw new Error("Only the creator can add liquidity to this token.");
+    }
+    if (who.toLowerCase() !== t.creator.toLowerCase()) {
+      throw new Error("Only the creator can add liquidity to this token.");
+    }
+
     const tok = new ethers.Contract(t.addr, APPROVE_ABI, signer);
     const wq = new ethers.Contract(WQOR, APPROVE_ABI, signer);
     const wrapped = new ethers.Contract(WQOR, WQ_FULL, signer);
+
     const balanceReader = new ethers.Contract(
       t.addr,
       ["function balanceOf(address) view returns (uint256)"],
       reader
     );
+
     const tokenBal = await balanceReader.balanceOf(who);
     if (tokenBal < tokenIn) {
       tokenShortfall = tokenIn - tokenBal;
@@ -2507,44 +2680,74 @@ async function addLiquidity(t) {
         ", wallet holds " + fmtUnits(tokenBal) + "."
       );
     }
+
     const wrappedBal = await wrapped.balanceOf(who);
     if (wrappedBal < wqorIn) {
       const need = wqorIn - wrappedBal;
       const native = await reader.getBalance(who);
       const gasReserve = ethers.parseEther("0.1");
-      if (native < need + gasReserve)
+
+      if (native < need + gasReserve) {
         throw new Error("Insufficient QOR for wrapping plus gas reserve.");
+      }
+
       showLoader("Wrap " + fmtUnits(need) +
         " QOR into WQOR. Confirm in your wallet.");
       await (await wrapped.deposit({ value: need })).wait();
     }
+
     showLoader("Checking approvals…");
+
     if ((await tok.allowance(who, t.pool)) < tokenIn) {
       showLoader("Approving " + fmtUnits(tokenIn) + " $" + t.sym + "…");
       await (await tok.approve(t.pool, tokenIn)).wait();
     }
+
     if ((await wq.allowance(who, t.pool)) < wqorIn) {
       showLoader("Approving " + fmtUnits(wqorIn) + " WQOR…");
       await (await wq.approve(t.pool, wqorIn)).wait();
     }
-    const [currentT, currentW] = await Promise.all([
-      livePool.tokenReserve(), livePool.wqorReserve()
+
+    const [finalT, finalW] = await Promise.all([
+      livePool.tokenReserve(),
+      livePool.wqorReserve()
     ]);
-    if (currentT !== liveT || currentW !== liveW) {
-      t.tokenR = currentT;
-      t.wqorR = currentW;
+
+    if (finalT !== currentT || finalW !== currentW) {
+      addLiquidityPreview = null;
+      t.tokenR = finalT;
+      t.wqorR = finalW;
+
+      await calculateAddLiquidityPreview(t);
+
       throw new Error(
-        "Pool reserves changed. Review the new exact ratio before retrying."
+        "Pool reserves changed during approvals. The preview has been refreshed; review it before retrying."
       );
     }
+
     showLoader("Adding liquidity…");
-    const tx = await (new ethers.Contract(t.pool, TOP_ABI, signer)).topUp(tokenIn, wqorIn);
+    const tx = await (
+      new ethers.Contract(t.pool, TOP_ABI, signer)
+    ).topUp(tokenIn, wqorIn);
+
     await tx.wait();
-    const p = new ethers.Contract(t.pool, POOL_ABI, reader);
-    t.tokenR = await p.tokenReserve();
-    t.wqorR = await p.wqorReserve();
-    showSuccess("Liquidity added", fmtUnits(wqorIn) + " WQOR and " + fmtUnits(tokenIn) + " $" + t.sym + " added to the pool.", tx.hash, null);
+
+    const updatedPool = new ethers.Contract(t.pool, POOL_ABI, reader);
+    t.tokenR = await updatedPool.tokenReserve();
+    t.wqorR = await updatedPool.wqorReserve();
+
+    addLiquidityPreview = null;
+
+    showSuccess(
+      "Liquidity added",
+      fmtUnits(wqorIn) + " WQOR and " +
+      fmtUnits(tokenIn) + " $" + t.sym + " added to the pool.",
+      tx.hash,
+      null
+    );
+
     openCreatorDetail(t);
+
   } catch (e) {
     hideLoader();
     status.textContent = errText(e);
@@ -2555,7 +2758,8 @@ async function addLiquidity(t) {
       buy.className = "chip";
       buy.style.marginTop = "8px";
       buy.textContent = "Buy missing $" + t.sym;
-      buy.onclick = () => prepareBuyForTokenShortfall(t, tokenShortfall, buy);
+      buy.onclick = () =>
+        prepareBuyForTokenShortfall(t, tokenShortfall, buy);
       status.append(document.createTextNode(" "), buy);
     }
   }
@@ -2594,7 +2798,11 @@ function openCreatorDetail(t) {
   if (me && t.creator.toLowerCase() === me.toLowerCase()) {
     const add = document.createElement("button"); add.className = "cd-action";
     add.innerHTML = "<span>Add liquidity</span><span>›</span>";
-    add.onclick = () => { const panel = $("cd-add"); panel.hidden = !panel.hidden; setupAddPanel(t); };
+    add.onclick = () => {
+      const panel = $("cd-add");
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) setupAddPanel(t);
+    };
     acts.append(add);
   }
   $("cd-add").hidden = true;
