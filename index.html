@@ -179,10 +179,15 @@ color:#101410;background:#c6ff1a;box-shadow:0 0 14px rgba(198,255,26,.22)}
 .activity-ticker-group{display:flex;align-items:center;flex:0 0 auto}
 .activity-ticker-item{
   display:inline-flex;align-items:center;white-space:nowrap;
-  padding:0 22px;font-size:11px;color:var(--text,#eee);
+  padding:0 22px;font-size:11px;color:var(--ink,#f2f5f3);
 }
-.activity-ticker-item strong{color:#c6ff1a;font-weight:700}
-.activity-ticker-item .ticker-muted{color:var(--muted,#999)}
+.activity-ticker-item strong{color:var(--doc-heading,#c6ff1a);font-weight:800}
+.activity-ticker-item .ticker-muted{color:var(--muted,#8b9590)}
+:root[data-theme="light"] .activity-ticker{background:#fff;border-color:#dbe3de}
+:root[data-theme="light"] .activity-ticker-label{color:#315b20}
+:root[data-theme="light"] .activity-ticker-item{color:#17211b}
+:root[data-theme="light"] .activity-ticker-item strong{color:#315b20}
+:root[data-theme="light"] .activity-ticker-item .ticker-muted{color:#52635a}
 @keyframes reqoV5Ticker{
   from{transform:translateX(0)}
   to{transform:translateX(-50%)}

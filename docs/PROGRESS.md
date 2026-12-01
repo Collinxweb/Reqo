@@ -6,6 +6,18 @@ Status key: **[verified]** confirmed on chain or by a passing test. **[unverifie
 
 ---
 
+## Current release status — Reqo V5 (1 December 2026)
+
+Reqo V5 is the current PQC-gated launch path on QoreChain Diana testnet (EVM chain ID 9800).
+
+- V5 factory: `0x3e5a6f7461765528bd51a0901666db0179eff869`.
+- V5 factory creates its own `ReqoV5Registry` and deploys `PoolV5` pools.
+- Launch authorization checks the caller's registered ML-DSA-87 key, possession proof, algorithm ID 1, request deadline, creator nonce, and signature over the exact request using Diana's native PQC precompiles.
+- V5 contract sources declare `TokenCreated` on the factory, `LiquidityToppedUp` on `PoolV5`, and `Swapped` on the inherited `PoolV3` implementation. These declarations establish the available event sources, not successful live-feed indexing or decoding. V3 and V4 activity is outside the V5 activity scope.
+- Legacy V3 and V4 deployments remain callable. V5 authorization is not a global chain-wide launch restriction.
+- User-supplied test/deployment evidence is documented separately; transaction receipts and deployed-bytecode equivalence are not independently attested by this update.
+- The sample walkthrough is simulated and does not submit transactions.
+
 ## 1. Summary
 
 Reqo is a memecoin launchpad on QoreChain testnet (Diana). Users create tokens from a web page, and the factory records each token and its creator.

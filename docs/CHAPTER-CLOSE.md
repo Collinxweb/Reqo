@@ -42,8 +42,19 @@ Repository: [Reqo GitHub repository](https://github.com/Collinxweb/Reqo)
 - Precompile behaviour is assumed to match documentation beyond the recorded checks.
 - Deployed bytecode equivalence not verified.
 
-## Scope
+## Historical scope at the original chapter close
 
-PQC authorization applies to launches through MemeFactoryV4 only; the deployed MemeFactoryV3 remains capable of creating tokens without the PQC authorization check.
+At the time of the original V4 review, PQC authorization applied to launches through MemeFactoryV4 only. The deployed MemeFactoryV3 remained capable of creating tokens without that authorization check. This is historical V4 scope; see the V5 scope addendum below for the current launch path.
 
 The chapter is closed for submission. Stage 2 review by QCAI is still pending and is not claimed here.
+
+## V5 scope addendum (1 December 2026)
+
+Reqo V5 is the current PQC-gated launch path on QoreChain Diana testnet (chain ID 9800).
+
+- Factory: `0x3e5a6f7461765528bd51a0901666db0179eff869`.
+- V5 uses the native ML-DSA-87 key-status and signature-verification precompiles, and creates `PoolV5` pools registered in its own `ReqoV5Registry`.
+- This authorization applies only to launches through the V5 factory. The separately deployed V3 and V4 factories remain distinct deployments; V3 remains callable without the V5 gate.
+- Ticker uniqueness is scoped to the V5 registry and is not a global guarantee across factory versions.
+- The transaction hashes in `docs/V5_TRANSACTION_PROOF.md` are developer-supplied. Receipt verification and deployed-bytecode equivalence are not independently claimed here.
+- QCAI stage 2 external review remains pending.

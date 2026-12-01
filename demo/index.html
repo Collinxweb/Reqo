@@ -144,11 +144,14 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
 .set-row:first-child{border-top:0}
 </style>
 <style>
-nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !important}
-.slide,.slide *{color:#f2f5f3 !important}
-.slide .kicker,.slide-kicker{color:#c6ff1a !important}
-.slide-btn{background:#c6ff1a !important;color:#0a0c0b !important}
-#t-go:disabled{opacity:1 !important}
+/* Demo theme parity: preserve the live app's light/dark theme variables. */
+nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none !important}
+.slide{background:var(--slides-bg,linear-gradient(135deg,#171b20,#0a0c0b))}
+.slide,.slide *{color:var(--ink) !important}
+.slide .kicker,.slide-kicker{color:var(--slide-kicker,var(--accent)) !important}
+.slide-btn{background:var(--accent) !important;color:var(--accentInk) !important}
+#t-go:disabled{opacity:.55 !important}
+:root[data-theme="light"] .doc-body a{color:var(--doc-link,#426900)}
 </style>
 </head>
 <body>
@@ -324,6 +327,8 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
     <div class="card" style="padding:0">
       <button class="set-row" data-doc="README"><div><div class="tok-name">Project documentation</div><div class="tok-sub">README · GitHub</div></div><span>↗</span></button>
       <button class="set-row" data-doc="QCAI stage 1 audit"><div><div class="tok-name">Security &amp; audits</div><div class="tok-sub">QCAI stage 1 · Security review</div></div><span>↗</span></button>
+      <button class="set-row" data-doc="QCAI stage 2 remediation"><div><div class="tok-name">QCAI stage 2</div><div class="tok-sub">Remediation status · V5 scope</div></div><span>↗</span></button>
+      <button class="set-row" data-doc="QCAI chapter close"><div><div class="tok-name">Chapter close</div><div class="tok-sub">Final scope and known limitations</div></div><span>↗</span></button>
       <button class="set-row" data-doc="Progress log"><div><div class="tok-name">Development log</div><div class="tok-sub">Progress log · Test vector sources</div></div><span>↗</span></button>
     </div>
 
@@ -496,7 +501,7 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
     const x = amt * 0.997; return (x * R) / (T + x);
   };
 
-  document.documentElement.dataset.theme = "dark";
+  try { document.documentElement.dataset.theme = localStorage.getItem("reqo-demo-theme") || "dark"; } catch (e) { document.documentElement.dataset.theme = "dark"; }
 
   // ---- navigation ----
   function show(view) {
@@ -514,7 +519,7 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
   $("menu-btn").onclick = () => show("settings");
 
   // ---- theme and connect (simulated) ----
-  $("themeBtn").onclick = () => { document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; };
+  $("themeBtn").onclick = () => { const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = next; try { localStorage.setItem("reqo-demo-theme", next); } catch (e) {} };
   $("connectBtn").onclick = () => {
     S.connected = !S.connected;
     $("connectBtn").textContent = S.connected ? short(ACCOUNT) : "Connect";
@@ -1009,9 +1014,11 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
   // ---- settings and documents (bundled copies, cited to the repository) ----
   const REPO = "https://github.com/Collinxweb/Reqo/blob/main/";
   const DOCS = [
-    { path: "README.md", title: "README", body: "<h3>Post-quantum scope</h3><p>Reqo's post-quantum authorization applies to launches through <code>MemeFactoryV4</code>. A launch is created only when the creator's registered ML-DSA-87 key signs the exact request.</p><p>MemeFactoryV3 is still deployed and creates tokens without that check. Tokens from it are labelled \"Legacy, no PQC check\" in the app.</p>" },
+    { path: "README.md", title: "README", body: "<h3>Post-quantum scope</h3><p>Reqo V5 is the current PQC-gated launch path on QoreChain Diana testnet (chain ID 9800). The V5 factory verifies the creator's registered ML-DSA-87 key, proof-of-possession and signature over the exact launch request, together with the deadline and creator nonce.</p><p>V3 and V4 are separate legacy deployments and are not protected by the V5 authorization gate. V3 remains callable without the V5 check. The V5 gate is not a global restriction across all factories.</p><p>QCAI stage 2 external review remains pending; no audit approval is claimed.</p>" },
     { path: "docs/QCAI-stage1.md", title: "QCAI stage 1 audit", body: "<h3>Verdict</h3><p>High-severity scope issue: the V3 factory creates tokens without the PQC check (F-01). Mitigated in the app with legacy labels; open on-chain.</p><ul><li>F-02 (low): duplicate tickers are allowed.</li><li>F-03 (informational): direct donations to a pool do not change prices.</li></ul><p>No finding allows funds to be taken from the factory or the pools.</p>" },
-    { path: "docs/PROGRESS.md", title: "Progress log", body: "<h3>First live launch on V4</h3><p>Token <code>0xb23E095B1EA613048B257247D6A6BDf1583CED3D</code>, created through MemeFactoryV4 with a QoreX signature checked on-chain.</p><p>Diana checks: <code>pqcVerify</code> returns true for the official vector and false for a tampered message; one call estimates at 311,540 gas.</p>" }
+    { path: "docs/QCAI-stage2.md", title: "QCAI stage 2 remediation", body: "<h3>V5 launch path</h3><p>Reqo V5 uses the Diana ML-DSA-87 precompiles: <code>pqcKeyStatus</code> at <code>0x...0A02</code> and <code>pqcVerify</code> at <code>0x...0A01</code>. The V5 factory checks the registered key, possession proof, algorithm ID 1, request deadline, creator nonce and signature over the exact request.</p><p>V3 remains deployed and callable without this V5 gate. V4 is also a separate legacy deployment. Do not interpret the V5 gate as a global restriction across all factories. Stage 2 external review is not claimed complete.</p>" },
+    { path: "docs/CHAPTER-CLOSE.md", title: "QCAI chapter close", body: "<h3>Current scope</h3><p>V5 is the current PQC-gated launch path. Legacy V3 and V4 deployments remain separate and are not retroactively protected by the V5 gate.</p><p>Known limits include no global ticker uniqueness across factory versions, no independent deployed-bytecode equivalence check, and no independent verification of the supplied transaction receipts.</p>" },
+    { path: "docs/PROGRESS.md", title: "Progress log", body: "<h3>V5 Diana deployment</h3><p>Factory <code>0x3e5a6f7461765528bd51a0901666db0179eff869</code> on chain ID 9800. Developer-supplied transaction evidence is recorded in the repository's V5 transaction proof; receipts have not been independently verified here.</p><p>The demo is a simulation only. It does not send transactions or query live chain activity.</p>" }
   ];
   function renderDocs() {
     const box = $("doc-list"); box.innerHTML = "";
@@ -1025,6 +1032,12 @@ nav{background:#13161a !important;opacity:1 !important;backdrop-filter:none !imp
     $("doc-card").scrollIntoView({ behavior: "smooth" });
   }
   $("doc-close").onclick = () => { $("doc-card").hidden = true; };
+  document.querySelectorAll("[data-doc]").forEach((row) => {
+    row.addEventListener("click", () => {
+      const doc = DOCS.find((item) => item.title === row.dataset.doc);
+      if (doc) openDoc(doc);
+    });
+  });
   renderDocs();
 
   // ---- start ----
