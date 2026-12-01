@@ -383,7 +383,8 @@ color:#101410;background:#c6ff1a;box-shadow:0 0 14px rgba(198,255,26,.22)}
     <div class="card" id="cd-add" hidden style="padding:16px">
       <div class="lbl">Add liquidity</div>
       <div class="muted small" id="cd-add-rule" style="margin:4px 0 10px"></div>
-      <input id="cd-wqor" inputmode="decimal" placeholder="QOR to add" style="width:100%;padding:12px;border-radius:14px;border:1px solid rgba(128,128,128,.3);background:transparent;color:inherit;font:inherit">
+      <input id="cd-token" inputmode="decimal" placeholder="Token amount to add" style="width:100%;padding:12px;border-radius:14px;border:1px solid rgba(128,128,128,.3);background:transparent;color:inherit;font:inherit;margin-bottom:8px">
+      <input id="cd-wqor" inputmode="decimal" placeholder="WQOR amount to add" style="width:100%;padding:12px;border-radius:14px;border:1px solid rgba(128,128,128,.3);background:transparent;color:inherit;font:inherit">
       <button class="btn" id="cd-add-go">Add liquidity</button>
       <div class="small" id="cd-add-status" style="margin-top:8px"></div>
     </div>
@@ -1726,30 +1727,82 @@ function typedPayload(domain, types, primaryType, message) {
 
 // ---- Listing from both factories (V3 launches stay visible) ----
 async function allFactoryTokens() {
-  const out = [];
-  for (const fa of FACTORY_LIST) {
+  const groups = await Promise.all(FACTORY_LIST.map(async (fa) => {
     const fac = new ethers.Contract(fa, FAC_LIST_ABI, reader);
     const n = Number(await fac.tokenCount());
-    const addrs = await Promise.all(Array.from({ length: n }, (_, i) => fac.tokens(i)));
-    for (const addr of addrs) out.push({ addr, pool: await fac.poolOf(addr), factory: fa });
-  }
-  return out;
+    const addrs = await Promise.all(
+      Array.from({ length: n }, (_, i) => fac.tokens(i))
+    );
+    return Promise.all(addrs.map(async (addr) => ({
+      addr,
+      pool: await fac.poolOf(addr),
+      factory: fa
+    })));
+  }));
+  return groups.flat();
 }
 
-async function loadTradeTokens() {
-  const all = (await allFactoryTokens()).filter((t) => t.pool !== ethers.ZeroAddress);
-  const out = await Promise.all(all.map(async (t) => {
+async function loadTradeTokens(refresh = true) {
+  const all = (await allFactoryTokens()).filter(
+    (t) => t.pool !== ethers.ZeroAddress
+  );
+
+  const seen = new Set();
+  const unique = all.filter((t) => {
+    const key = t.addr.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  const out = await Promise.all(unique.map(async (t) => {
     const c = new ethers.Contract(t.addr, TOK_META, reader);
-    const [sym, name, desc] = await Promise.all([c.symbol(), c.name(), c.description().catch(() => "")]);
-    return { addr: t.addr, pool: t.pool, sym, name, img: imgFrom(desc), legacy: t.factory === FACTORY_V3 };
+    const [sym, name, desc] = await Promise.all([
+      c.symbol(),
+      c.name(),
+      c.description().catch(() => "")
+    ]);
+
+    const version = t.factory === FACTORY_V5 ? "V5"
+      : t.factory === FACTORY_V4 ? "V4" : "V3";
+
+    return {
+      addr: t.addr,
+      pool: t.pool,
+      sym,
+      name,
+      img: imgFrom(desc),
+      factory: t.factory,
+      version,
+      legacy: t.factory === FACTORY_V3
+    };
   }));
+
   tradeTokens = out;
-  const sel = $("t-token"); const keep = sel.value; sel.textContent = "";
-  if (!out.length) { const o = document.createElement("option"); o.textContent = "No tokens yet"; sel.append(o); return; }
-  out.forEach((t, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = "$" + t.sym + ": " + t.name + (t.legacy ? " (legacy)" : ""); sel.append(o); });
+
+  const sel = $("t-token");
+  const keep = sel.value;
+  sel.textContent = "";
+
+  if (!out.length) {
+    const o = document.createElement("option");
+    o.textContent = "No tokens yet";
+    sel.append(o);
+    return;
+  }
+
+  out.forEach((t, i) => {
+    const o = document.createElement("option");
+    o.value = String(i);
+    o.textContent = "$" + t.sym + ": " + t.name +
+      (t.legacy ? " (V3 legacy)" : " (" + t.version + ")");
+    sel.append(o);
+  });
+
   if (keep && Number(keep) < out.length) sel.value = keep;
-  await refreshTrade();
+  if (refresh) await refreshTrade();
 }
+
 
 async function loadDashboard() {
   const list = $("d-list");
@@ -1942,22 +1995,66 @@ function aiCard(title, lines) {
   chat.scrollTop = chat.scrollHeight;
 }
 async function verifyToken(addr) {
-  const c4 = await new ethers.Contract(FACTORY_V4, FAC_CREATOR_ABI, reader).creatorOf(addr);
-  const c3 = await new ethers.Contract(FACTORY_V3, FAC_CREATOR_ABI, reader).creatorOf(addr);
+  const [c5, c4, c3] = await Promise.all([
+    new ethers.Contract(FACTORY_V5, FAC_CREATOR_ABI, reader).creatorOf(addr),
+    new ethers.Contract(FACTORY_V4, FAC_CREATOR_ABI, reader).creatorOf(addr),
+    new ethers.Contract(FACTORY_V3, FAC_CREATOR_ABI, reader).creatorOf(addr)
+  ]);
+
   const lines = [];
-  if (c4 !== ethers.ZeroAddress) lines.push(["ok", "Launched through MemeFactoryV4, which requires a verified ML-DSA-87 signature."]);
-  else if (c3 !== ethers.ZeroAddress) lines.push(["warn", "Launched through MemeFactoryV3: legacy, no PQC check."]);
-  else return aiCard("Token verification", [["bad", "Not a Reqo token from either factory."]]);
-  const creator = c4 !== ethers.ZeroAddress ? c4 : c3;
+  let creator = ethers.ZeroAddress;
+
+  if (c5 !== ethers.ZeroAddress) {
+    creator = c5;
+    lines.push(["ok", "Launched through Reqo V5: the current post-quantum authorized factory."]);
+  } else if (c4 !== ethers.ZeroAddress) {
+    creator = c4;
+    lines.push(["ok", "Launched through MemeFactoryV4, which requires a verified ML-DSA-87 signature."]);
+  } else if (c3 !== ethers.ZeroAddress) {
+    creator = c3;
+    lines.push(["warn", "Launched through MemeFactoryV3: legacy factory, no PQC launch check."]);
+  } else {
+    return aiCard("Token verification", [
+      ["bad", "Not a Reqo token from V3, V4 or V5."]
+    ]);
+  }
+
   lines.push(["ok", "Creator: " + creator]);
-  const [registered, alg, pk, proven] = await new ethers.Contract(PQC_KEY_STATUS, KEY_ABI, reader).pqcKeyStatus(creator);
-  lines.push([registered ? "ok" : "bad", registered ? "Creator's key is registered on chain." : "Creator has no registered key."]);
-  lines.push([Number(alg) === 1 ? "ok" : "bad", "Algorithm: ML-DSA-87 (id " + alg + ")."]);
-  lines.push([proven ? "ok" : "bad", proven ? "Possession of the key is proven." : "Possession is not proven."]);
-  if (registered) lines.push(["ok", "Key hash: " + ethers.keccak256(pk).slice(0, 18) + "…"]);
-  lines.push(["warn", "This is the creator's key status now. The launch's own signature is in its transaction."]);
+
+  const [registered, alg, pk, proven] =
+    await new ethers.Contract(PQC_KEY_STATUS, KEY_ABI, reader)
+      .pqcKeyStatus(creator);
+
+  lines.push([
+    registered ? "ok" : "bad",
+    registered ? "Creator's key is registered on chain." :
+      "Creator has no registered key."
+  ]);
+
+  lines.push([
+    Number(alg) === 1 ? "ok" : "bad",
+    "Algorithm: ML-DSA-87 (id " + alg + ")."
+  ]);
+
+  lines.push([
+    proven ? "ok" : "bad",
+    proven ? "Possession of the key is proven." :
+      "Possession is not proven."
+  ]);
+
+  if (registered) {
+    lines.push(["ok", "Key hash: " + ethers.keccak256(pk).slice(0, 18) + "…"]);
+  }
+
+  lines.push([
+    "warn",
+    "This is the creator's current key status. The launch's own signature is recorded in its transaction."
+  ]);
+
   aiCard("Token verification", lines);
 }
+
+
 async function verifySignature(obj) {
   const { pubkey: pk, signature: sig, message: msg } = obj;
   if (![pk, sig, msg].every((x) => typeof x === "string" && ethers.isHexString(x))) {
@@ -2232,67 +2329,109 @@ function kv(label, value) {
   r.append(a, b); return r;
 }
 function setupAddPanel(t) {
+  const tokenInput = $("cd-token");
+  const wqorInput = $("cd-wqor");
+  const status = $("cd-add-status");
+
   const g = t.tokenR && t.wqorR ? gcd(t.tokenR, t.wqorR) : 0n;
-  const step = g ? t.wqorR / g : 0n, tstep = g ? t.tokenR / g : 0n;
+  const wqorStep = g ? t.wqorR / g : 0n;
+  const tokenStep = g ? t.tokenR / g : 0n;
+
   $("cd-add-rule").textContent = g
-    ? "Enter a multiple of " + fmtUnits(step) + " QOR. Each step adds " + fmtUnits(tstep) + " $" + t.sym + " with it, so the price stays the same."
+    ? "Enter either amount. The other amount is calculated using the pool's exact reserve ratio. No rounding is applied."
     : "This pool has no liquidity to match yet.";
+
+  const syncPair = (source) => {
+    const target = source === tokenInput ? wqorInput : tokenInput;
+    const raw = source.value.trim();
+
+    if (!raw) {
+      target.value = "";
+      status.textContent = "";
+      return;
+    }
+
+    if (!g) {
+      status.textContent = "This pool has no existing liquidity ratio.";
+      return;
+    }
+
+    let amount;
+    try {
+      amount = ethers.parseUnits(raw, 18);
+    } catch (e) {
+      status.textContent = "Enter a valid amount with no more than 18 decimal places.";
+      return;
+    }
+
+    const sourceStep = source === tokenInput ? tokenStep : wqorStep;
+    const targetStep = source === tokenInput ? wqorStep : tokenStep;
+
+    if (amount <= 0n || amount % sourceStep !== 0n) {
+      status.textContent = "This amount must be an exact multiple of " +
+        fmtUnits(sourceStep) + ". Adjust it to preserve the pool's exact ratio.";
+      return;
+    }
+
+    target.value = ethers.formatUnits(
+      (amount / sourceStep) * targetStep, 18
+    );
+    status.textContent = "Exact paired amount calculated.";
+  };
+
+  tokenInput.oninput = () => syncPair(tokenInput);
+  wqorInput.oninput = () => syncPair(wqorInput);
+
   $("cd-add-go").onclick = () => addLiquidity(t);
-  $("cd-add-status").textContent = "";
+  status.textContent = "";
 }
+
+
 async function prepareBuyForTokenShortfall(t, shortfall, button) {
+  const originalLabel = button.textContent;
   button.disabled = true;
+  button.textContent = "Preparing Buy…";
+
+  showLoader("Calculating and checking the exact Buy amount…");
+
   try {
     const pool = new ethers.Contract(t.pool, POOL_ABI, reader);
-    let low = 0n;
-    let high = ethers.parseEther("1");
-    let bracketed = false;
+    const [tokenReserve, wqorReserve] = await Promise.all([
+      pool.tokenReserve(),
+      pool.wqorReserve()
+    ]);
 
-    for (let i = 0; i < 128; i++) {
-      try {
-        const out = await pool.quoteOut(true, high);
-        if (out >= shortfall) {
-          bracketed = true;
-          break;
-        }
-        low = high;
-        high *= 2n;
-      } catch (e) {
-        bracketed = true;
-        break;
-      }
+    if (shortfall <= 0n || shortfall >= tokenReserve) {
+      throw new Error("The requested token amount is outside the pool's available reserve.");
     }
 
-    if (!bracketed)
-      throw new Error("Could not find a valid Buy quote for the missing token amount.");
+    // PoolV5 uses a 0.3% fee: amountIn * 997 / 1000.
+    // Calculate the minimum input required for the desired output.
+    const numerator = shortfall * wqorReserve * 1000n;
+    const denominator = 997n * (tokenReserve - shortfall);
+    const minimumInput = (numerator + denominator - 1n) / denominator;
 
-    for (let i = 0; i < 256 && high - low > 1n; i++) {
-      const mid = (low + high) / 2n;
-      try {
-        const out = await pool.quoteOut(true, mid);
-        if (out >= shortfall) high = mid;
-        else low = mid;
-      } catch (e) {
-        high = mid;
-      }
+    const minimumQuote = await pool.quoteOut(true, minimumInput);
+    if (minimumQuote < shortfall) {
+      throw new Error("The live pool quote is below the required token amount.");
     }
 
-    const minimumInputQuote = await pool.quoteOut(true, high);
-    if (minimumInputQuote < shortfall)
-      throw new Error("The pool cannot currently quote enough tokens to cover the shortfall.");
-
-    const bufferedInput = (high * 105n + 99n) / 100n;
+    const bufferedInput = (minimumInput * 105n + 99n) / 100n;
     const bufferedQuote = await pool.quoteOut(true, bufferedInput);
-    if (bufferedQuote < shortfall)
-      throw new Error("Could not verify the buffered Buy amount.");
 
-    await loadTradeTokens();
+    if (bufferedQuote < shortfall) {
+      throw new Error("The buffered Buy quote does not cover the token shortfall.");
+    }
+
+    await loadTradeTokens(false);
 
     const index = tradeTokens.findIndex(
       x => x.addr.toLowerCase() === t.addr.toLowerCase()
     );
-    if (index < 0)
+
+    if (index < 0) {
       throw new Error("This token is not currently available on the Trade page.");
+    }
 
     tradeSide = "buy";
     $("t-buy").classList.add("on");
@@ -2313,28 +2452,40 @@ async function prepareBuyForTokenShortfall(t, shortfall, button) {
   } catch (e) {
     toast("Could not prepare Buy: " + errText(e));
   } finally {
+    hideLoader();
     button.disabled = false;
+    button.textContent = originalLabel;
   }
 }
+
 
 async function addLiquidity(t) {
   const status = $("cd-add-status");
   status.textContent = "";
   let tokenShortfall = 0n;
   try {
+    const tokenIn = ethers.parseUnits($("cd-token").value.trim() || "0", 18);
     const wqorIn = ethers.parseUnits($("cd-wqor").value.trim() || "0", 18);
-    if (wqorIn <= 0n) throw new Error("Enter a WQOR amount.");
+    if (tokenIn <= 0n || wqorIn <= 0n) {
+      throw new Error("Enter a token amount and its paired WQOR amount.");
+    }
+
     const livePool = new ethers.Contract(t.pool, POOL_ABI, reader);
     const [liveT, liveW] = await Promise.all([
       livePool.tokenReserve(), livePool.wqorReserve()
     ]);
+
     t.tokenR = liveT;
     t.wqorR = liveW;
-    const g = gcd(t.tokenR, t.wqorR);
-    if (!g) throw new Error("This pool has no liquidity to match yet.");
-    const wqorStep = t.wqorR / g, tokenStep = t.tokenR / g;
-    if (wqorIn % wqorStep !== 0n) throw new Error("Enter a multiple of " + fmtUnits(wqorStep) + " WQOR so the price stays exact.");
-    const tokenIn = (wqorIn / wqorStep) * tokenStep;
+
+    if (liveT <= 0n || liveW <= 0n) {
+      throw new Error("This pool has no existing liquidity ratio to match.");
+    }
+
+    if (tokenIn * liveW !== wqorIn * liveT) {
+      throw new Error("The two amounts do not match the pool's exact reserve ratio. Re-enter either amount.");
+    }
+
     const signer = await getSigner();
     const who = await signer.getAddress();
     if (!me || who.toLowerCase() !== me.toLowerCase())
