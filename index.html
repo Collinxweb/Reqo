@@ -154,6 +154,40 @@ color:#101410;background:#c6ff1a;box-shadow:0 0 14px rgba(198,255,26,.22)}
 .liq-avatars span+span{margin-left:-10px}
 .liq-avatars span:nth-child(2){background:#ffae86}
 .liq-avatars span:nth-child(3){background:#70d6b1}
+
+/* REQO_PUBLIC_V5_ACTIVITY_TICKER */
+.activity-ticker{
+  display:flex;align-items:center;gap:10px;
+  width:100%;height:38px;margin:0 0 12px;
+  padding:0 11px;overflow:hidden;
+  border:1px solid var(--line,#292d25);
+  border-radius:10px;background:rgba(255,255,255,.025);
+}
+.activity-ticker-label{
+  flex:0 0 auto;font-size:9px;font-weight:800;
+  letter-spacing:.09em;color:#c6ff1a;
+}
+.activity-ticker-window{flex:1;min-width:0;overflow:hidden}
+.activity-ticker-track{
+  display:flex;width:max-content;min-width:max-content;
+  animation:reqoV5Ticker 48s linear infinite;
+}
+.activity-ticker:hover .activity-ticker-track{animation-play-state:paused}
+.activity-ticker-group{display:flex;align-items:center;flex:0 0 auto}
+.activity-ticker-item{
+  display:inline-flex;align-items:center;white-space:nowrap;
+  padding:0 22px;font-size:11px;color:var(--text,#eee);
+}
+.activity-ticker-item strong{color:#c6ff1a;font-weight:700}
+.activity-ticker-item .ticker-muted{color:var(--muted,#999)}
+@keyframes reqoV5Ticker{
+  from{transform:translateX(0)}
+  to{transform:translateX(-50%)}
+}
+@media(prefers-reduced-motion:reduce){
+  .activity-ticker-track{animation:none}
+}
+
 @media(max-width:420px){
   .liq-art{width:86px;flex-basis:86px}
   .liq-avatars span{width:32px;height:32px;font-size:8px}
@@ -258,6 +292,21 @@ color:#101410;background:#c6ff1a;box-shadow:0 0 14px rgba(198,255,26,.22)}
 <div class="slide-dots"><span class="on"></span><span></span><span></span><span></span></div>
     </div>
     <div class="seg" id="dash-tabs" style="margin:12px 0"><button class="on" data-dtab="tokens">Tokens</button><button data-dtab="launches">Launches</button><button data-dtab="activity">Activity</button></div>
+
+<div class="activity-ticker" aria-label="Recent confirmed V5 on-chain activity">
+  <span class="activity-ticker-label">V5 LIVE</span>
+  <div class="activity-ticker-window" id="public-activity-window">
+    <div class="activity-ticker-track" id="public-activity-track">
+      <div class="activity-ticker-group">
+        <span class="activity-ticker-item">
+          <span class="ticker-muted">Checking V5 network activity...</span>
+        </span>
+      </div>
+      <div class="activity-ticker-group" aria-hidden="true"></div>
+    </div>
+  </div>
+</div>
+
     <div class="card" style="padding:14px">
       <div class="row" style="margin-bottom:6px"><h2 style="margin:0"><span id="d-title">Tokens on Reqo</span> <span id="d-count" class="muted small"></span></h2><button class="chip" id="d-refresh" style="margin:0">Refresh</button></div>
       <div id="d-progress-wrap" hidden><div class="lbl">In progress</div><div id="d-progress"></div></div>
@@ -1715,6 +1764,209 @@ async function loadDashboard() {
 $("d-refresh").onclick = () => { $("d-list").textContent = "Loading tokens..."; loadDashboard(); };
 loadDashboard();
 setInterval(() => { loadDashboard().catch(() => {}); }, 60000);
+
+// REQO_PUBLIC_V5_ACTIVITY_TICKER
+// This feed deliberately scans V5 only. It never queries V3 or V4.
+
+const PUBLIC_V5_IFACE = new ethers.Interface([
+  "event Swapped(address indexed trader,bool buy,uint256 amountIn,uint256 amountOut)",
+  "event TokenCreated(address indexed token,address indexed pool,address indexed creator,string name,string symbol,uint256 supply)",
+  "event LiquidityToppedUp(address indexed creator,uint256 tokenAmount,uint256 wqorAmount)"
+]);
+
+const PUBLIC_V5_TOPICS = {
+  swap: ethers.id("Swapped(address,bool,uint256,uint256)"),
+  launch: ethers.id("TokenCreated(address,address,address,string,string,uint256)"),
+  liquidity: ethers.id("LiquidityToppedUp(address,uint256,uint256)")
+};
+
+const PUBLIC_V5_ITEMS = new Map();
+let PUBLIC_V5_LAST_BLOCK = 0;
+let PUBLIC_V5_RUNNING = false;
+
+function publicV5Short(address) {
+  const a = String(address || "");
+  return a.length > 12 ? a.slice(0, 6) + "..." + a.slice(-4) : a;
+}
+
+function publicV5Amount(value) {
+  const n = Number(ethers.formatUnits(value, 18));
+  if (!Number.isFinite(n)) return "—";
+  return n.toLocaleString("en-US", {
+    maximumFractionDigits: 4
+  });
+}
+
+function publicV5Add(log, message) {
+  const key = String(log.transactionHash).toLowerCase() + ":" + log.index;
+  PUBLIC_V5_ITEMS.set(key, {
+    blockNumber: Number(log.blockNumber),
+    logIndex: Number(log.index),
+    message
+  });
+}
+
+function publicV5Render() {
+  const track = document.getElementById("public-activity-track");
+  if (!track) return;
+
+  const entries = [...PUBLIC_V5_ITEMS.values()]
+    .sort((a, b) => b.blockNumber - a.blockNumber || b.logIndex - a.logIndex)
+    .slice(0, 24);
+
+  const group = document.createElement("div");
+  group.className = "activity-ticker-group";
+
+  if (!entries.length) {
+    const item = document.createElement("span");
+    item.className = "activity-ticker-item";
+    item.textContent = "No recent confirmed V5 activity found.";
+    group.appendChild(item);
+  } else {
+    for (const entry of entries) {
+      const item = document.createElement("span");
+      item.className = "activity-ticker-item";
+      item.textContent = entry.message;
+      group.appendChild(item);
+    }
+  }
+
+  const clone = group.cloneNode(true);
+  clone.setAttribute("aria-hidden", "true");
+  track.replaceChildren(group, clone);
+}
+
+async function publicV5ScanRange(address, topics, fromBlock, toBlock) {
+  const logs = [];
+  for (let from = fromBlock; from <= toBlock; from += 250) {
+    const to = Math.min(from + 249, toBlock);
+    const part = await reader.getLogs({
+      address,
+      fromBlock: from,
+      toBlock: to,
+      topics
+    });
+    logs.push(...part);
+  }
+  return logs;
+}
+
+async function pollPublicV5Activity() {
+  if (PUBLIC_V5_RUNNING) return;
+  PUBLIC_V5_RUNNING = true;
+
+  try {
+    const latest = await reader.getBlockNumber();
+    const factory = String(FACTORY_V5).toLowerCase();
+
+    // Enumerate directly from V5. Do not call allFactoryTokens(),
+    // V5 factory enumeration is intentionally isolated.
+    const v5Fac = new ethers.Contract(FACTORY_V5, FAC_V5, reader);
+    const tokenCount = Number(await v5Fac.tokenCount());
+    const v5Addresses = await Promise.all(
+      Array.from({ length: tokenCount }, (_, i) => v5Fac.tokens(i))
+    );
+
+    const v5Tokens = (await Promise.all(v5Addresses.map(async addr => {
+      const pool = await v5Fac.poolOf(addr);
+      if (!pool || pool === ethers.ZeroAddress) return null;
+
+      const tokenContract = new ethers.Contract(addr, TOK_META, reader);
+      let sym = "TOKEN";
+      try { sym = await tokenContract.symbol(); } catch (e) {}
+
+      return { addr, pool, factory: FACTORY_V5, sym };
+    }))).filter(Boolean);
+
+    const poolToToken = new Map();
+    for (const t of v5Tokens) {
+      poolToToken.set(String(t.pool).toLowerCase(), t);
+    }
+
+    const pools = [...poolToToken.keys()];
+    const fromBlock = PUBLIC_V5_LAST_BLOCK
+      ? PUBLIC_V5_LAST_BLOCK + 1
+      : Math.max(0, latest - 1200);
+
+    if (fromBlock <= latest) {
+      // V5 factory launches only.
+      const launchLogs = await publicV5ScanRange(
+        FACTORY_V5,
+        [PUBLIC_V5_TOPICS.launch],
+        fromBlock,
+        latest
+      );
+
+      for (const log of launchLogs) {
+        const parsed = PUBLIC_V5_IFACE.parseLog(log);
+        if (!parsed) continue;
+
+        const a = parsed.args;
+        publicV5Add(
+          log,
+          "$" + String(a.symbol) + " · " +
+          publicV5Short(a.creator) + " launched · V5"
+        );
+      }
+
+      // V5 pool swaps and liquidity top-ups only.
+      if (pools.length) {
+        const poolLogs = await publicV5ScanRange(
+          pools,
+          [[PUBLIC_V5_TOPICS.swap, PUBLIC_V5_TOPICS.liquidity]],
+          fromBlock,
+          latest
+        );
+
+        for (const log of poolLogs) {
+          const parsed = PUBLIC_V5_IFACE.parseLog(log);
+          if (!parsed) continue;
+
+          const token = poolToToken.get(
+            String(log.address).toLowerCase()
+          );
+          if (!token) continue;
+
+          const symbol = String(token.sym || "TOKEN");
+          const eventName = parsed.name;
+          const a = parsed.args;
+
+          if (eventName === "Swapped") {
+            const isBuy = Boolean(a.buy);
+            const qorAmount = isBuy ? a.amountIn : a.amountOut;
+            publicV5Add(
+              log,
+              "$" + symbol + " · " +
+              publicV5Short(a.trader) + " " +
+              (isBuy ? "bought" : "sold") + " · " +
+              publicV5Amount(qorAmount) + " QOR · V5"
+            );
+          } else if (eventName === "LiquidityToppedUp") {
+            publicV5Add(
+              log,
+              "$" + symbol + " · " +
+              publicV5Short(a.creator) + " added liquidity · " +
+              publicV5Amount(a.wqorAmount) + " QOR · V5"
+            );
+          }
+        }
+      }
+
+      PUBLIC_V5_LAST_BLOCK = latest;
+      publicV5Render();
+    }
+  } catch (err) {
+    console.warn("[Reqo V5 activity ticker]", err);
+  } finally {
+    PUBLIC_V5_RUNNING = false;
+  }
+}
+
+pollPublicV5Activity().catch(() => {});
+setInterval(() => {
+  pollPublicV5Activity().catch(() => {});
+}, 18000);
+
 
 // ---- Activity: transactions made in Reqo, recorded on this device per wallet ----
 let actFilter = "all";
