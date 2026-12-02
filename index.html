@@ -407,9 +407,9 @@ color:#101410;background:#c6ff1a;box-shadow:0 0 14px rgba(198,255,26,.22)}
 
     <div class="lbl">Resources &amp; transparency</div>
     <div class="card" style="padding:0">
-      <button class="set-row" data-doc="README"><div><div class="tok-name">Project documentation</div><div class="tok-sub">README · GitHub</div></div><span>↗</span></button>
-      <button class="set-row" data-doc="QCAI stage 1 audit"><div><div class="tok-name">Security &amp; audits</div><div class="tok-sub">QCAI stage 1 · Security review</div></div><span>↗</span></button>
-      <button class="set-row" data-doc="Progress log"><div><div class="tok-name">Development log</div><div class="tok-sub">Progress log · Test vector sources</div></div><span>↗</span></button>
+      <button class="set-row" data-doc="README"><div><div class="tok-name">README</div><div class="tok-sub">Project overview and documentation</div></div><span>↗</span></button>
+      <button class="set-row" data-doc="Progress log"><div><div class="tok-name">Progress log</div><div class="tok-sub">Development progress and release notes</div></div><span>↗</span></button>
+      <a class="set-row" href="https://github.com/Collinxweb/Reqo" target="_blank" rel="noopener" style="text-decoration:none"><div><div class="tok-name">GitHub repository</div><div class="tok-sub">More documentation, source and updates</div></div><span>↗</span></a>
     </div>
 
     <div id="doc-list" hidden></div>
@@ -2477,10 +2477,7 @@ setInterval(() => showSlide(slideIdx + 1), 5000);
 // ---- Live documentation: fetched from the public repository when opened ----
 const DOCS = [
   { path: "README.md", title: "README" },
-  { path: "docs/QCAI-stage1.md", title: "QCAI stage 1 audit" },
-  { path: "docs/SECURITY-REVIEW.md", title: "Security review" },
-  { path: "docs/PROGRESS.md", title: "Progress log" },
-  { path: "docs/VECTOR-SOURCES.md", title: "Test vector sources" }
+  { path: "docs/PROGRESS.md", title: "Progress log" }
 ];
 const REPO_RAW = "https://raw.githubusercontent.com/Collinxweb/Reqo/main/";
 const REPO_WEB = "https://github.com/Collinxweb/Reqo/blob/main/";

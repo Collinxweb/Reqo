@@ -151,7 +151,42 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
 .slide .kicker,.slide-kicker{color:var(--slide-kicker,var(--accent)) !important}
 .slide-btn{background:var(--accent) !important;color:var(--accentInk) !important}
 #t-go:disabled{opacity:.55 !important}
+.cd-add-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.cd-add-options .chip{margin:0;padding:9px 4px;border-radius:999px;font-size:13px}
+.cd-add-preview{padding:12px;border:1px solid var(--line);border-radius:12px;margin:10px 0;line-height:1.5}
+.cd-add-preview .cd-preview-row{display:flex;justify-content:space-between;gap:12px;margin:5px 0}
+.cd-add-preview .cd-preview-row strong{text-align:right}
 :root[data-theme="light"] .doc-body a{color:var(--doc-link,#426900)}
+
+/* Demo-only activity ticker: illustrative trades, never live chain data. */
+.demo-activity-ticker{
+  display:flex;align-items:center;gap:10px;width:100%;height:42px;
+  margin:0 0 12px;padding:0 12px;overflow:hidden;
+  border:1px solid var(--line);border-radius:12px;background:var(--card);
+}
+.demo-activity-label{
+  flex:0 0 auto;font-size:9px;font-weight:900;letter-spacing:.08em;
+  color:var(--accent);white-space:nowrap;
+}
+.demo-activity-window{flex:1;min-width:0;overflow:hidden}
+.demo-activity-track{
+  display:flex;width:max-content;min-width:max-content;
+  animation:reqoDemoTicker 38s linear infinite;
+}
+.demo-activity-ticker:hover .demo-activity-track{animation-play-state:paused}
+.demo-activity-group{display:flex;align-items:center;flex:0 0 auto}
+.demo-activity-item{
+  display:inline-flex;align-items:center;white-space:nowrap;
+  padding:0 22px;font-size:11px;color:var(--ink);
+}
+.demo-activity-item strong{color:var(--accent);font-weight:900}
+@keyframes reqoDemoTicker{
+  from{transform:translateX(0)}
+  to{transform:translateX(-50%)}
+}
+@media(prefers-reduced-motion:reduce){
+  .demo-activity-track{animation:none}
+}
 </style>
 </head>
 <body>
@@ -233,6 +268,13 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
       <div class="slide-dots"><span class="on"></span><span></span><span></span></div>
     </div>
     <div class="seg" id="dash-tabs" style="margin:12px 0"><button class="on" data-dtab="tokens">Tokens</button><button data-dtab="launches">Launches</button><button data-dtab="activity">Activity</button></div>
+
+    <div class="demo-activity-ticker" aria-label="Simulated sample token trades">
+      <span class="demo-activity-label">DEMO ACTIVITY</span>
+      <div class="demo-activity-window">
+        <div class="demo-activity-track" id="demo-activity-track"></div>
+      </div>
+    </div>
     <div class="card" style="padding:14px">
       <div class="row" style="margin-bottom:6px"><h2 style="margin:0"><span id="d-title">Tokens on Reqo</span> <span id="d-count" class="muted small"></span></h2><button class="chip" id="d-refresh" style="margin:0">Refresh</button></div>
       <div id="d-progress-wrap" hidden><div class="lbl">In progress</div><div id="d-progress"></div></div>
@@ -361,9 +403,15 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
     <div class="card" id="cd-add" hidden style="padding:16px">
       <div class="lbl">Add liquidity</div>
       <div class="muted small" id="cd-add-rule" style="margin:4px 0 10px"></div>
-      <input class="field" id="cd-wqor" inputmode="decimal" placeholder="QOR to add" style="width:100%">
-      <div class="tok-sub" id="cd-token-estimate" style="margin-top:6px"></div>
-      <button class="btn" id="cd-add-go">Add liquidity</button>
+      <div class="small muted" style="margin:8px 0">Choose how much of your available token balance to contribute.</div>
+      <div id="cd-add-options" class="cd-add-options">
+        <button type="button" class="chip" data-percent="25">25%</button>
+        <button type="button" class="chip" data-percent="50">50%</button>
+        <button type="button" class="chip" data-percent="75">75%</button>
+        <button type="button" class="chip on" data-percent="100">100%</button>
+      </div>
+      <div id="cd-add-preview" class="small cd-add-preview">Select a percentage to calculate your contribution.</div>
+      <button class="btn" id="cd-add-go" disabled>Add liquidity</button>
       <div class="small" id="cd-add-status" style="margin-top:8px"></div>
     </div>
     <div class="card" id="cd-banner" style="padding:14px"></div>
@@ -457,6 +505,38 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const hex = (n) => Array.from({ length: n }, () => "0123456789abcdef"[Math.random() * 16 | 0]).join("");
   const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+
+  // Illustrative sample trades only. These are not chain events.
+  const DEMO_TICKER_ITEMS = [
+    ["0xe1d...a92c", "bought", "1,000", "$KELP"],
+    ["0x7a92...31f0", "sold", "250,000", "$RELAY"],
+    ["0x4c8b...d108", "bought", "500", "$TV5"],
+    ["0x9f20...6b41", "bought", "75,000", "$SHELTER"],
+    ["0xb13a...0c72", "sold", "2,400", "$PATCH"],
+    ["0x6d44...a821", "bought", "12,000", "$KELP"]
+  ];
+
+  function renderDemoActivityTicker() {
+    const track = $("demo-activity-track");
+    if (!track) return;
+    const makeGroup = () => {
+      const group = document.createElement("div");
+      group.className = "demo-activity-group";
+      DEMO_TICKER_ITEMS.forEach(([address, action, amount, symbol]) => {
+        const item = document.createElement("span");
+        item.className = "demo-activity-item";
+        const strong = document.createElement("strong");
+        strong.textContent = address;
+        item.append(strong, document.createTextNode(" " + action + " " + amount + " " + symbol));
+        group.append(item);
+      });
+      return group;
+    };
+    const first = makeGroup();
+    const second = makeGroup();
+    second.setAttribute("aria-hidden", "true");
+    track.replaceChildren(first, second);
+  }
 
   // ---- demo data ----
   const S = {
@@ -688,12 +768,78 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
     $("cd-add").hidden = true;
     $("cd-banner").textContent = "V5 creator token · This walkthrough uses sample balances and pool values. No wallet signatures or chain transactions occur.";
   }
+  let demoLiquidityPercent = 100;
+
   function setupDemoAddPanel(t) {
-    $("cd-add-rule").textContent = "Exact pool ratio: every QOR amount is matched against the displayed token/WQOR reserve ratio. Sample values only.";
-    $("cd-add-status").textContent = ""; $("cd-wqor").value = ""; $("cd-token-estimate").textContent = "";
-    $("cd-wqor").oninput = () => { const n = Number($("cd-wqor").value || 0); $("cd-token-estimate").textContent = n > 0 ? "Estimated token amount: " + fmt(n * t.pool / t.poolW, 4) + " $" + t.sym : ""; };
-    $("cd-add-go").onclick = () => simulateDemoLiquidity(t, Number($("cd-wqor").value || 0));
+    const rule = $("cd-add-rule");
+    const preview = $("cd-add-preview");
+    const go = $("cd-add-go");
+    const status = $("cd-add-status");
+    const options = Array.from(document.querySelectorAll("#cd-add-options [data-percent]"));
+
+    rule.textContent = "Sample pool ratio: the estimated WQOR contribution is matched to the displayed token/WQOR reserves. Demo values only.";
+    status.textContent = "";
+
+    const calculate = () => {
+      const available = Number(S.holdings[t.sym] || 0);
+      const tokenAmount = available * demoLiquidityPercent / 100;
+      const wqorAmount = t.pool > 0 ? tokenAmount * t.poolW / t.pool : 0;
+
+      preview.textContent = "";
+      if (!(available > 0) || !(tokenAmount > 0) || !(wqorAmount > 0) ||
+          !Number.isFinite(tokenAmount) || !Number.isFinite(wqorAmount)) {
+        preview.textContent = "Could not calculate contribution: this sample wallet has no usable token balance or pool ratio.";
+        go.disabled = true;
+        return;
+      }
+
+      const rows = [
+        ["Selected balance", demoLiquidityPercent + "%"],
+        ["Available $" + t.sym, fmt(available, 4) + " " + t.sym],
+        ["Token contribution", fmt(tokenAmount, 4) + " " + t.sym],
+        ["Required WQOR", fmt(wqorAmount, 7) + " WQOR"],
+        ["WQOR already held", fmt(S.holdings.WQOR || 0, 7) + " WQOR"]
+      ];
+
+      rows.forEach(([label, value]) => {
+        const row = document.createElement("div");
+        row.className = "cd-preview-row";
+        const left = document.createElement("span");
+        left.className = "muted";
+        left.textContent = label;
+        const right = document.createElement("strong");
+        right.textContent = value;
+        row.append(left, right);
+        preview.append(row);
+      });
+
+      const note = document.createElement("div");
+      note.className = "muted";
+      note.style.marginTop = "10px";
+      note.textContent = "Estimated using the sample pool reserve ratio. No wallet balance is deducted by this walkthrough.";
+      preview.append(note);
+      go.disabled = false;
+    };
+
+    options.forEach((button) => {
+      button.classList.toggle("on", Number(button.dataset.percent) === demoLiquidityPercent);
+      button.onclick = () => {
+        demoLiquidityPercent = Number(button.dataset.percent);
+        options.forEach((b) => b.classList.toggle("on", b === button));
+        calculate();
+      };
+    });
+
+    go.onclick = () => {
+      const available = Number(S.holdings[t.sym] || 0);
+      const tokenAmount = available * demoLiquidityPercent / 100;
+      const wqorAmount = t.pool > 0 ? tokenAmount * t.poolW / t.pool : 0;
+      simulateDemoLiquidity(t, wqorAmount);
+    };
+
+    calculate();
   }
+
   function prepareDemoBuy(t, shortfall) {
     // Inverse constant-product estimate plus a cushion, prefilled on the existing Buy screen.
     const R = t.poolW, T = t.pool, target = Math.min(shortfall, T * 0.95);
@@ -1046,6 +1192,7 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
   tag.style.cssText = "font-size:11px;text-align:center;padding:6px 10px;color:#ffb020;letter-spacing:.3px";
   document.body.prepend(tag);
   setSlide(0);
+  renderDemoActivityTicker();
   show("dashboard");
   fillTokens();
   renderTrade();
