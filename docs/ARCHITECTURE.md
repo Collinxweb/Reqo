@@ -81,3 +81,101 @@ The receipt does not independently establish current deployed bytecode equivalen
 3. Verify the live registry address and canonical lookup.
 4. Complete a live V5 signed launch and record transaction evidence.
 5. Link each security claim to its corresponding test or chain evidence.
+
+## V5 factory validation sequence
+
+Source: `src/ReqoV5.sol`.
+
+The V5 factory enforces the following checks in order:
+
+1. The launch deadline must not have expired.
+2. The creator's nonce must not have been used.
+3. Name, ticker, supply and description must satisfy the field constraints.
+4. The ticker must not already exist in the V5 registry.
+5. The creator must have a registered PQC key.
+6. The registered algorithm must be ID `1` (ML-DSA-87).
+7. The key must have proof of possession.
+8. The submitted public key must match the registered key.
+9. The PQC signature must verify against the complete launch message.
+
+The message binds the `ReqoV5.createToken` domain tag, chain ID, factory address, creator, nonce, deadline, token name, symbol, supply and description hash.
+
+The factory uses `0x...0A01` for `pqcVerify(bytes,bytes,bytes)` and `0x...0A02` for `pqcKeyStatus(address)`. The expected key-status response is `(bool,uint8,bytes,bool)`.
+
+The nonce is marked used before creation. If a later creation operation reverts, transaction atomicity rolls back the nonce update.
+
+## Token and pool creation
+
+After successful authorization, the factory:
+
+1. Converts the whole-token supply into 18-decimal units.
+2. Deploys `MemeTokenV3`.
+3. Deploys `PoolV5` for the token and WQOR.
+4. Transfers the token supply to the pool.
+5. Transfers the creator's initial WQOR seed to the pool.
+6. Calls the pool seed function.
+7. Registers the ticker, token, pool and creator in `ReqoV5Registry`.
+8. Updates factory token and creator/pool mappings.
+9. Emits `TokenCreated`.
+
+The configured initial WQOR seed is `10e18` base units.
+
+## Pool inheritance and liquidity
+
+`PoolV5` inherits from `PoolV3`.
+
+The inherited pool provides constant-product swaps, signed swap intents, ECDSA intent verification, nonce replay protection, deadlines, slippage checks, permit-based allowance handling and reserve invariant checks.
+
+The quote calculation applies a `997/1000` input multiplier, corresponding to a 0.3% swap fee retained in the pool.
+
+V5 adds creator-only `topUp`. It requires a seeded pool, positive token and WQOR amounts, and amounts that preserve the existing reserve ratio. It transfers both assets, updates recorded reserves and emits `LiquidityToppedUp`.
+
+The top-up function is protected by `nonReentrant`. It does not introduce a general liquidity-removal function.
+
+## Canonical registry
+
+Source: `src/ReqoV5Registry.sol`.
+
+The registry is deployed by the V5 factory and stores that factory as an immutable address.
+
+Only the factory can register launches. The registry validates tickers as 1–10 uppercase letters or digits, rejects zero addresses, duplicate tickers and previously registered tokens, and records the canonical token, pool and creator associations.
+
+A pool discovered elsewhere should not be considered the canonical V5 pool unless it matches the V5 registry record.
+
+## Frontend token discovery
+
+The frontend factory list includes V3, V4 and V5.
+
+`allFactoryTokens()` reads token counts, token addresses and pool mappings from each factory. `loadTradeTokens()` combines the results, deduplicates token addresses and identifies the factory version associated with each token.
+
+This preserves legacy V3 and V4 token discovery while allowing V5 launches to appear in the trade interface. The creator dashboard has a V5-specific token view.
+
+## V5 test coverage
+
+Static inspection identified these test declarations:
+
+- `test/ReqoV5.t.sol`: 6 declarations
+- `test/ReqoV5Registry.t.sol`: 6 declarations
+- `test/PoolV5.t.sol`: 8 declarations
+- `test/SwapV5.t.sol`: 8 declarations
+- `test/CanonicalV5.t.sol`: 4 declarations
+
+**Total: 32 statically identified test declarations.**
+
+Coverage includes launch validation, replay and expiry checks, registry authorization, ticker uniqueness, proportional top-ups, signed swaps, slippage, permit flows and canonical-pool enforcement.
+
+These are static declaration counts, not a claim that exactly 32 tests were executed. `CanonicalV5Test` inherits from `ReqoV5Test`, so the actual Foundry execution count may differ.
+
+### Precompile testing limitation
+
+`ReqoV5Test` mocks the PQC key-status and verification precompiles. These tests validate factory behavior against the configured mock responses; they do not independently establish live precompile correctness.
+
+Previously supplied Diana checks dated 26 November 2026 recorded an unregistered-key response of `false, 0, 0x, false`, successful verification for official vector 0, and failed verification for a tampered message. These remain recorded evidence, not a fresh execution performed during this documentation update.
+
+## Evidence limitations
+
+The previously recorded 84 passing Foundry tests at commit `feb7611eb284bd616f65a5126743a922adb908eb` are historical test evidence.
+
+The recorded factory deployment receipt establishes a successful contract-creation transaction, but does not alone prove current source-to-bytecode equivalence or a successful live V5 token launch.
+
+A live launch claim should be supported by a transaction receipt and corresponding canonical registry records.
