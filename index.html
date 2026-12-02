@@ -1222,7 +1222,7 @@ async function checkDraft(name, symbol, supply, description, img) {
   if (enc.encode(full).length > 280) { lines.push(["bad", "Description plus the image link is over 280 bytes."]); blocking = true; }
   else lines.push(["ok", "Description fits the 280-byte limit."]);
   try {
-    // Every token from both factories, including tokens without a pool
+    // Every token from V3, V4 and V5, including tokens without a pool
     const all = await allFactoryTokens();
     const meta = await Promise.all(all.map(async (t) => {
       const c = new ethers.Contract(t.addr, TOK_META, reader);
@@ -1230,11 +1230,16 @@ async function checkDraft(name, symbol, supply, description, img) {
       return { sym, name: nm };
     }));
     const sameTicker = meta.find((t) => t.sym.toLowerCase() === symbol.toLowerCase());
-    const sameName = meta.find((t) => t.name.toLowerCase() === name.toLowerCase());
+    const sameName = meta.find((t) => t.name.trim().toLowerCase() === name.trim().toLowerCase());
     if (sameTicker) { blocking = true; lines.push(["bad", "$" + symbol + " is already used by " + sameTicker.name + " on Reqo. Choose a different ticker."]); }
     else lines.push(["ok", "$" + symbol + " is not used on Reqo yet."]);
-    lines.push(sameName ? ["warn", "A token named " + name + " already exists on Reqo."] : ["ok", "No token on Reqo has this name."]);
-  } catch (e) { lines.push(["warn", "Could not check existing tokens right now."]); }
+    if (sameName) {
+      blocking = true;
+      lines.push(["bad", "A token named " + name + " already exists on Reqo. Choose a different name."]);
+    } else {
+      lines.push(["ok", "No token on Reqo has this name."]);
+    }
+  } catch (e) { blocking = true; lines.push(["bad", "Could not verify token names across V3, V4 and V5. Launch is blocked. Please retry."]); }
   lines.push(img ? ["ok", "Picture attached: it will be the token image."] : ["warn", "No picture. This token will launch without an image."]);
   return { lines, blocking };
 }
@@ -1357,6 +1362,18 @@ $("dlg-sign").onclick = async () => {
   const pg = { name: launchDraft.name, symbol: launchDraft.symbol };
   setProgress({ ...pg, text: "Starting..." });
   try {
+    const freshCheck = await checkDraft(
+      launchDraft.name, launchDraft.symbol, launchDraft.supply,
+      launchDraft.description, null
+    );
+    window.launchCheck = { ...(window.launchCheck || {}), blocking: freshCheck.blocking };
+    if (freshCheck.blocking) {
+      renderCheck($("dlg-check"), freshCheck);
+      updateSignGate();
+      const reason = freshCheck.lines.find((x) => x[0] === "bad");
+      throw new Error(reason ? reason[1] : "Could not verify token uniqueness. Launch blocked.");
+    }
+
     const signer = await getSigner();
     const addr = await signer.getAddress();
     const wq = new ethers.Contract(WQOR, WQ_FULL, signer);
@@ -1452,7 +1469,7 @@ $("dlg-sign").onclick = async () => {
   } catch (e) {
     addStep("Stopped: " + errText(e), true);
     setProgress({ ...pg, text: "Stopped: " + errText(e), failed: true });
-    btn.disabled = false;
+    updateSignGate();
   }
 };
 
@@ -2031,7 +2048,7 @@ function typedPayload(domain, types, primaryType, message) {
   return JSON.stringify({ types: { EIP712Domain: domainTypes, ...types }, primaryType, domain: { ...domain }, message: msg });
 }
 
-// ---- Listing from both factories (V3 launches stay visible) ----
+// ---- Listing from all factories (V3, V4 and V5 launches stay visible) ----
 async function allFactoryTokens() {
   const groups = await Promise.all(FACTORY_LIST.map(async (fa) => {
     const fac = new ethers.Contract(fa, FAC_LIST_ABI, reader);
