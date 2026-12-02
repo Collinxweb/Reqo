@@ -116,7 +116,7 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
 .confetti{position:absolute;width:8px;height:14px;top:-12px;border-radius:2px;opacity:0;animation:fall 1.8s ease-out forwards}
 @keyframes fall{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(420px) rotate(600deg)}}
 @keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
-.slides{position:relative;height:176px;border-radius:22px;overflow:hidden;margin-bottom:12px;background:radial-gradient(circle at 88% 18%,rgba(198,255,26,.22),transparent 55%),linear-gradient(135deg,#171b20,#0a0c0b);border:1px solid var(--line);box-shadow:0 0 30px var(--glow)}
+.slides{position:relative;height:176px;border-radius:22px;overflow:hidden;margin-bottom:12px;background:var(--slides-bg);border:1px solid var(--line);box-shadow:0 0 30px var(--glow)}
 .slide{position:absolute;inset:0;padding:20px 20px 30px;display:flex;align-items:center;justify-content:space-between;gap:12px;opacity:0;transform:translateX(24px);transition:opacity .5s,transform .5s;cursor:pointer}
 .slide.active{opacity:1;transform:none}
 .slide-text{flex:1;min-width:0}
@@ -146,9 +146,17 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
 <style>
 /* Demo theme parity: preserve the live app's light/dark theme variables. */
 nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none !important}
-.slide{background:var(--slides-bg,linear-gradient(135deg,#171b20,#0a0c0b))}
-.slide,.slide *{color:var(--ink) !important}
-.slide .kicker,.slide-kicker{color:var(--slide-kicker,var(--accent)) !important}
+/* Match the live app's banner gradients in both themes. */
+:root[data-theme="dark"]{
+  --slides-bg:radial-gradient(circle at 88% 18%,rgba(198,255,26,.22),transparent 55%),linear-gradient(135deg,#171b20,#0a0c0b);
+  --slide-kicker:#c6ff1a;
+}
+:root[data-theme="light"]{
+  --slides-bg:radial-gradient(circle at 88% 18%,rgba(181,236,0,.16),transparent 55%),linear-gradient(135deg,#ffffff,#eaf1ec);
+  --slide-kicker:#527600;
+}
+.slide{background:transparent}
+.slide-kicker{color:var(--slide-kicker,var(--accent)) !important}
 .slide-btn{background:var(--accent) !important;color:var(--accentInk) !important}
 #t-go:disabled{opacity:.55 !important}
 .cd-add-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
@@ -265,7 +273,16 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
         </div>
         <img src="logo.png" alt="" class="slide-logo">
       </div>
-      <div class="slide-dots"><span class="on"></span><span></span><span></span></div>
+      <div class="slide" data-go="liquidity-ai">
+        <div class="slide-text">
+          <div class="slide-kicker">Reqo AI · Liquidity</div>
+          <div class="slide-title">Add liquidity</div>
+          <div class="slide-sub">Top up your token pool with guided assistance.</div>
+          <button class="slide-btn">Add liquidity</button>
+        </div>
+        <img src="logo.png" alt="" class="slide-logo">
+      </div>
+      <div class="slide-dots"><span class="on"></span><span></span><span></span><span></span></div>
     </div>
     <div class="seg" id="dash-tabs" style="margin:12px 0"><button class="on" data-dtab="tokens">Tokens</button><button data-dtab="launches">Launches</button><button data-dtab="activity">Activity</button></div>
 
@@ -653,7 +670,15 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
     sl.forEach((x, k) => x.classList.toggle("active", k === S.slide));
     document.querySelectorAll(".slides .dots span, .slide-dots span").forEach((d, k) => d.classList.toggle("on", k === S.slide));
   }
-  document.querySelectorAll(".slide").forEach((sl) => sl.onclick = () => show(sl.dataset.go));
+  document.querySelectorAll(".slide").forEach((sl) => sl.onclick = () => {
+    if (sl.dataset.go === "liquidity-ai") {
+      show("ai");
+      $("ai-input").value = "Add liquidity";
+      $("ai-send").click();
+      return;
+    }
+    show(sl.dataset.go);
+  });
   setInterval(() => setSlide(S.slide + 1), 5000);
   $("d-notice").onclick = () => show("wallet");
 
