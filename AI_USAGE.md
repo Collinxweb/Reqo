@@ -4,10 +4,28 @@ This file describes how AI tools were used in Reqo, for the QoreChain Build Befo
 
 ## 1. AI used to build Reqo
 
-- **Claude (Anthropic)** was used to draft and revise code, the design prototype, the progress log, and this documentation, in conversation with the developer (Collins).
+- **Claude Haiku 5.5** was the primary AI model used for development. **Claude Sonnet 5.5** and **ChatGPT (GPT-6)** were also used at different stages. Their contributions are described below.
 - The developer read, ran, and deployed every change. Contract behaviour was verified on QoreChain Diana testnet with real transactions, not only by reading generated code.
 - Generated code was not accepted without a check. Examples: the EIP-712 signatures were checked against the contract's digest, the constant-product quote was compared with an independent calculation, and the signed swap was tested with eight checks, including replay, expiry and wrong-signer cases.
 - Where the AI's suggestions were wrong, they were corrected during testing. Examples recorded in [`docs/PROGRESS.md`](https://github.com/Collinxweb/Reqo/blob/main/docs/PROGRESS.md) include a wrong explorer URL format, a wrong assumption about a chain endpoint, and a relayer design that was removed.
+
+### The developer's experience
+
+My most-used model during Reqo's development was **Claude Haiku 5.5**. I also worked with **Claude Sonnet 5.5** and **ChatGPT (GPT-6)** at different stages.
+
+Claude Haiku 5.5 also assisted with implementation, code revisions and parts of the project documentation.
+
+The first Solidity contract was written with assistance from Claude Haiku 5.5 and deployed through Remix. I followed a similar process for V2 and V3. V4 was deployed using Termux.
+
+ChatGPT helped create much of Reqo's visual direction. I described the launchpad I wanted to build, and ChatGPT generated design pictures based on those descriptions. I then asked Claude Haiku 5.5 to implement the styles and designs in the application.
+
+The development process was not simply a matter of asking AI to generate code. I had a clear vision for Reqo, but the capabilities of the available models did not always match what I wanted to achieve. Free-tier usage restrictions, research limits and inconsistent results made some tasks difficult. Haiku did most of the development work, but it also had usage and research limits.
+
+I had to think carefully about problems and write detailed prompts to get the best results from the models. This involved breaking tasks into smaller steps, reviewing suggestions, testing implementations and correcting mistakes. Sometimes getting the result I wanted took several attempts.
+
+During V5 and the final development stages, I relied heavily on the free tier of ChatGPT. The experience had some similarities to working with Haiku, but ChatGPT's free usage allowance lasted longer, allowing me to work for longer periods.
+
+Overall, building Reqo with AI was challenging. The tools were important development partners, but they did not independently create the project. I provided the idea, product vision, design direction and technical decisions, while guiding the models, reviewing their output and working around their limitations. Reqo is the result of that sustained collaboration and the effort to get the most out of the AI resources available to me.
 
 ## 2. AI inside the product: Reqo AI
 
