@@ -41,6 +41,8 @@ textarea.field{min-height:92px;resize:vertical}
 .drop:hover{border-color:var(--accent)}
 .drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .drop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.drop img.drop-preview{opacity:.42;pointer-events:none}
+#l-drop .drop-title,#l-drop>.muted{position:relative;z-index:1;background:var(--card);padding:5px 9px;border-radius:10px}
 .drop .hint{position:relative;z-index:1;background:var(--card);padding:6px 10px;border-radius:999px;font-size:12px}
 .drop-title{font-weight:800;font-size:15px;margin-top:10px}
 .avatar{width:44px;height:44px;border-radius:50%;flex:0 0 44px;background:var(--accent);color:var(--accentInk);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;overflow:hidden}
@@ -214,7 +216,7 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
     <div class="grid2">
       <div class="card">
         <h2>Launch a token</h2>
-        <div class="muted small">Create a memecoin on QoreChain testnet. You sign each transaction in your wallet.</div>
+        <div class="muted small">Walk through a sample token launch. This demo does not connect to a wallet or submit transactions to QoreChain.</div>
         <div class="lbl">Name</div>
         <input class="field" id="l-name" maxlength="32" placeholder="Frog Coin">
         <div class="lbl">Ticker</div>
@@ -225,7 +227,7 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
         <textarea class="field" id="l-desc" maxlength="280" placeholder="What is this coin about?"></textarea>
         <div class="row small muted"><span id="l-limit">Up to 280 characters</span><span id="l-count">0 / 280</span></div>
         <button class="btn" id="l-review">Review launch</button>
-        <div class="note">Launching needs 10 QOR for the trading seed, plus gas. Your account must have an open authorisation window.</div>
+        <div class="note">The walkthrough models a sample 10 WQOR seed pool. No funds, gas, wallet signatures or on-chain transactions are involved.</div>
       </div>
 
       <div class="card">
@@ -238,7 +240,7 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
           <div class="drop-title" id="l-title">Add a token image</div>
           <div class="muted small" style="margin-top:4px">Shown on the Board and in your wallet</div>
         </label>
-        <div class="note">Your image is stored with the token and shown across Reqo.</div>
+        <div class="note">The selected image is attached to this sample token in this browser session only. It is not uploaded on-chain or saved after refresh.</div>
       </div>
     </div>
   </section>
@@ -476,16 +478,16 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
   <button data-view="ai"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 4.6L18 9.5l-4.2 1.9L12 16l-1.8-4.6L6 9.5l4.2-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>Reqo AI<span class="pip"></span></button>
 </nav>
 <dialog id="dlg-launch">
-  <div class="dlg-title">Review your launch</div>
+  <div class="dlg-title">Review simulated launch</div>
   <dl class="dl" id="dlg-fields"></dl>
   <div class="small muted" id="dlg-ready" style="margin-top:10px"></div>
   <div id="dlg-check" style="margin-top:8px"></div>
   <div id="dlg-steps" style="margin-top:8px"></div>
   <div class="small" id="dlg-result" style="margin-top:8px;word-break:break-all"></div>
   <label class="small" id="dlg-noimg-wrap" hidden style="display:block;margin-top:8px"><input type="checkbox" id="dlg-noimg"> I understand this token launches without a picture</label>
-  <button class="btn" id="dlg-sign">Sign and create</button>
+  <button class="btn" id="dlg-sign">Simulate launch</button>
   <button class="btn ghost" id="dlg-close">Close</button>
-  <div class="note">Three transactions, each confirmed in your wallet: wrap 10 QOR into WQOR, approve the factory for 10 WQOR, then create the token.</div>
+  <div class="note">Demo only: this walkthrough adds a sample token and illustrative pool values to the page. It does not call QoreX, request signatures, spend tokens, or create anything on Diana.</div>
 </dialog>
 <dialog id="dlg-send">
   <div class="dlg-title">Send</div>
@@ -582,7 +584,27 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
     dashTab: "tokens", side: "buy", slide: 0
   };
   const mine = (t) => t.creator === ACCOUNT;
+
+  function setTokenAvatar(el, t) {
+    el.replaceChildren();
+    el.style.background = t.color || "var(--accent)";
+    if (t.image) {
+      const img = document.createElement("img");
+      img.src = t.image;
+      img.alt = (t.name || t.sym || "Token") + " image";
+      img.style.width = "100%";
+      img.style.height = "100%";
+      img.style.objectFit = "cover";
+      img.style.display = "block";
+      img.style.borderRadius = "inherit";
+      el.append(img);
+    } else {
+      el.textContent = (t.sym || "?")[0];
+    }
+  }
   let selectedCreatorToken = "TV5";
+  let selectedLaunchImage = "";
+  let launchTickerClash = false;
   let aiTopUpPending = false;
   const qorUnits = (t) => (t.sym === "WQOR" ? 1 : PRICE);
   const poolOf = (sym) => S.tokens.find((t) => t.sym === sym);
@@ -685,8 +707,8 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
   // ---- dashboard ----
   function tokenRow(t) {
     const row = document.createElement("div"); row.className = "tok-row"; row.style.cursor = "pointer"; row.style.alignItems = "flex-start";
-    const av = document.createElement("div"); av.className = "avatar"; av.style.background = t.color;
-    av.style.width = "56px"; av.style.height = "56px"; av.style.flex = "0 0 56px"; av.textContent = t.sym[0];
+    const av = document.createElement("div"); av.className = "avatar";
+    av.style.width = "56px"; av.style.height = "56px"; av.style.flex = "0 0 56px"; setTokenAvatar(av, t);
     const meta = document.createElement("div"); meta.className = "tok-meta";
     const nm = document.createElement("div"); nm.className = "tok-name"; nm.style.whiteSpace = "normal"; nm.textContent = t.name;
     const b = document.createElement("span"); b.className = "badge" + (t.pqc ? " good" : ""); b.textContent = t.pqc ? "PQC launch" : "Legacy"; b.style.marginLeft = "6px"; nm.append(b);
@@ -749,7 +771,7 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
   function creatorRow(t) {
     const row = document.createElement("div"); row.className = "tok-row"; row.style.cursor = "pointer";
     row.onclick = () => { selectedCreatorToken = t.sym; show("creator-detail"); };
-    const av = document.createElement("div"); av.className = "cd-avatar"; av.textContent = (t.sym || "?")[0];
+    const av = document.createElement("div"); av.className = "cd-avatar"; setTokenAvatar(av, t);
     const meta = document.createElement("div"); meta.className = "tok-meta";
     const nm = document.createElement("div"); nm.className = "tok-name"; nm.textContent = t.name + " ";
     const badge = document.createElement("span"); badge.className = "badge good"; badge.textContent = (t.factory || "V4") + " launch"; nm.append(badge);
@@ -774,7 +796,7 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
     const price = t.pool > 0 ? t.poolW / t.pool : 0;
     const head = $("cd-head"); head.innerHTML = "";
     const row = document.createElement("div"); row.style.cssText = "display:flex;gap:12px;align-items:center";
-    const av = document.createElement("div"); av.className = "cd-avatar"; av.textContent = t.sym[0];
+    const av = document.createElement("div"); av.className = "cd-avatar"; setTokenAvatar(av, t);
     const txt = document.createElement("div"); txt.style.minWidth = "0";
     txt.innerHTML = '<div class="tok-name"></div><div class="tok-sub"></div><div class="tok-desc" style="margin-top:6px"></div>';
     txt.querySelector(".tok-name").textContent = t.name;
@@ -941,6 +963,58 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
 
   // ---- launch ----
   function updateLimit() { $("l-count").textContent = $("l-desc").value.length + " / 280"; }
+
+  $("l-file").addEventListener("change", () => {
+    const input = $("l-file");
+    const file = input.files && input.files[0];
+    if (!file) return;
+
+    const allowed = ["image/png", "image/jpeg", "image/webp"];
+    if (!allowed.includes(file.type)) {
+      toast("Choose a PNG, JPEG or WebP image.");
+      input.value = "";
+      return;
+    }
+    if (file.size > 1024 * 1024) {
+      toast("Image must be 1 MB or smaller.");
+      input.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== "string") {
+        toast("Could not read that image. Try another file.");
+        input.value = "";
+        return;
+      }
+      selectedLaunchImage = reader.result;
+      const drop = $("l-drop");
+      const previous = drop.querySelector(".drop-preview");
+      if (previous) previous.remove();
+
+      const preview = document.createElement("img");
+      preview.className = "drop-preview";
+      preview.src = selectedLaunchImage;
+      preview.alt = "";
+      drop.prepend(preview);
+      $("l-hint").textContent = "Image selected";
+      $("l-title").textContent = file.name;
+      toast("Token image ready for this demo.");
+    };
+    reader.onerror = () => {
+      input.value = "";
+      toast("Could not read that image. Previous selection kept.");
+    };
+    reader.readAsDataURL(file);
+  });
+
+  $("dlg-noimg").onchange = () => {
+    $("dlg-sign").disabled =
+      !S.connected ||
+      launchTickerClash ||
+      (!selectedLaunchImage && !$("dlg-noimg").checked);
+  };
   $("l-desc").addEventListener("input", updateLimit);
   $("l-review").onclick = () => {
     const n = $("l-name").value.trim(), s = $("l-symbol").value.trim().toUpperCase(), sup = $("l-supply").value.trim();
@@ -948,11 +1022,12 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
     if (!n || !s || !sup) { toast("Fill in name, ticker and supply"); return; }
     $("dlg-fields").textContent = n + " · $" + s + " · " + fmt(sup, 0) + " supply";
     const clash = S.tokens.find((x) => x.sym.toLowerCase() === s.toLowerCase());
-    if (clash) $("dlg-ready").textContent = "✗ $" + s + " is already used by " + clash.name + " on Reqo. Choose a different ticker.";
-    else $("dlg-ready").textContent = S.connected ? "✓ $" + s + " is not used on Reqo yet. Ready to sign in QoreX (sample)." : "Connect your wallet to launch.";
+    launchTickerClash = !!clash;
+    if (clash) $("dlg-ready").textContent = "✗ $" + s + " is already used by " + clash.name + " in this sample. Choose a different ticker.";
+    else $("dlg-ready").textContent = S.connected ? "✓ $" + s + " is available in this sample. Ready to simulate." : "Connect the sample wallet to continue.";
     $("dlg-noimg").checked = false;
-    $("dlg-noimg-wrap").hidden = false;
-    $("dlg-sign").disabled = !S.connected || !!clash;
+    $("dlg-noimg-wrap").hidden = !!selectedLaunchImage;
+    $("dlg-sign").disabled = !S.connected || launchTickerClash || (!selectedLaunchImage && !$("dlg-noimg").checked);
     $("dlg-result").textContent = "";
     $("dlg-steps").textContent = "";
     dlg.showModal();
@@ -961,14 +1036,19 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
   $("dlg-sign").onclick = async () => {
     if (!S.connected) return;
     const n = $("l-name").value.trim(), s = $("l-symbol").value.trim().toUpperCase(), sup = Number($("l-supply").value.trim());
-    const steps = [["Signing the request in QoreX…", 1400], ["Approving 10 WQOR for the seed…", 1200], ["Creating your token on Diana…", 1600]];
+    const steps = [["Preparing the sample launch…", 900], ["Applying illustrative seed-pool values…", 900], ["Adding the sample token to this session…", 1100]];
     $("dlg-sign").disabled = true;
     for (const [text, ms] of steps) { $("dlg-steps").textContent += "✓ " + text.replace("…", "") + "\n"; showLoader(text); await sleep(ms); }
-    const t = { sym: s, name: n, desc: $("l-desc").value.trim() || "No description.", pqc: true, creator: ACCOUNT, addr: "0x" + hex(40), supply: sup, color: "#c6ff1a", pool: sup * 0.9, poolW: 10 };
+    const t = { sym: s, name: n, desc: $("l-desc").value.trim() || "No description.", pqc: true, creator: ACCOUNT, addr: "0x" + hex(40), supply: sup, color: "#c6ff1a", image: selectedLaunchImage, pool: sup * 0.9, poolW: 10 };
     S.tokens.unshift(t);
-    S.holdings.WQOR = (S.holdings.WQOR || 0) - 10;
     S.activity.unshift({ title: "Launched $" + s, detail: fmt(sup, 0) + " supply", when: "just now" });
     $("l-name").value = ""; $("l-symbol").value = ""; $("l-supply").value = ""; $("l-desc").value = ""; updateLimit();
+    selectedLaunchImage = "";
+    $("l-file").value = "";
+    const oldPreview = $("l-drop").querySelector(".drop-preview");
+    if (oldPreview) oldPreview.remove();
+    $("l-hint").textContent = "Tap to choose an image";
+    $("l-title").textContent = "Add a token image";
     $("dlg-launch").close();
     showSuccess("Token launched", "$" + s + " launched (sample, nothing sent on-chain).", () => { S.dashTab = "tokens"; show("dashboard"); });
   };
@@ -982,7 +1062,7 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
   function renderTrade() {
     fillTokens();
     const t = poolOf($("t-token").value) || S.tokens[0];
-    $("p-logo").style.background = t.color; $("p-logo").textContent = t.sym[0];
+    setTokenAvatar($("p-logo"), t);
     $("p-title").textContent = t.name + " · $" + t.sym;
     $("p-price").textContent = "Demo price: " + (t.poolW / t.pool).toPrecision(6) + " QOR per $" + t.sym;
     $("p-tok").textContent = fmt(t.pool, 0) + " $" + t.sym;
@@ -1042,8 +1122,9 @@ nav{background:var(--card) !important;opacity:1 !important;backdrop-filter:none 
     held.forEach((i) => {
       const t = S.tokens.find((x) => x.sym === i.sym);
       const r = document.createElement("div"); r.className = "tok-row"; r.style.cursor = "default";
-      const av = document.createElement("div"); av.className = "avatar"; av.style.background = t ? t.color : "#3b4450"; av.textContent = i.sym[0];
+      const av = document.createElement("div"); av.className = "avatar";
       av.style.width = "44px"; av.style.height = "44px"; av.style.flex = "0 0 44px";
+      if (t) setTokenAvatar(av, t); else { av.style.background = "#3b4450"; av.textContent = i.sym[0]; }
       const meta = document.createElement("div"); meta.className = "tok-meta";
       meta.innerHTML = '<div class="tok-name"></div><div class="tok-sub"></div>';
       meta.querySelector(".tok-name").textContent = i.sym;
